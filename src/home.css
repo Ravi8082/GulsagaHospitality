@@ -124,6 +124,64 @@ main :is(h1, h2) {
   }
 }
 
+/* Comfortable internal breathing room inside every full-bleed hero so text never hugs the navbar or clips. */
+main :is(
+  .experience-hero,
+  .membership-hero,
+  .reference-destination-hero,
+  .resorts-hero,
+  .network-hero,
+  .about-hero,
+  .contact-hero,
+  .info-hero
+) {
+  height: auto !important;
+  min-height: clamp(380px, 50vh, 520px);
+}
+
+main :is(
+  .experience-hero-inner,
+  .membership-hero-copy,
+  .reference-destination-hero-copy,
+  .resorts-hero-copy,
+  .network-hero-content,
+  .about-hero-content,
+  .contact-hero-copy,
+  .info-hero-content
+) {
+  padding-top: clamp(56px, 6.5vw, 84px) !important;
+  padding-bottom: clamp(48px, 5.5vw, 72px) !important;
+}
+
+@media (max-width: 700px) {
+  main :is(
+    .experience-hero,
+    .membership-hero,
+    .reference-destination-hero,
+    .resorts-hero,
+    .network-hero,
+    .about-hero,
+    .contact-hero,
+    .info-hero
+  ) {
+    min-height: 0;
+  }
+
+  main :is(
+    .experience-hero-inner,
+    .membership-hero-copy,
+    .reference-destination-hero-copy,
+    .resorts-hero-copy,
+    .network-hero-content,
+    .about-hero-content,
+    .contact-hero-copy,
+    .info-hero-content
+  ) {
+    padding-top: 40px !important;
+    padding-bottom: 36px !important;
+  }
+}
+
 .home-hero {
   position: relative;
   display: flex;

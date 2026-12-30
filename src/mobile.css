@@ -2,7 +2,7 @@
 @media (max-width: 700px) {
   :root {
     --hero-space: 40px;
-    --page-edge-space: 64px;
+    --page-edge-space: 0px;
   }
 
   main
