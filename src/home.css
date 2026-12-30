@@ -93,9 +93,9 @@ button:focus-visible {
   background: #12273c;
 }
 
-/* Shared page rhythm: 150px before the first and after the last block on every public page. */
+/* Shared page rhythm: flush header-to-hero and clean footer edge across every public page. */
 :root {
-  --page-edge-space: 150px;
+  --page-edge-space: 0px;
 }
 
 main > :first-child:not(:only-child),
@@ -120,7 +120,7 @@ main :is(h1, h2) {
 
 @media (max-width: 760px) {
   :root {
-    --page-edge-space: 96px;
+    --page-edge-space: 0px;
   }
 }
 
