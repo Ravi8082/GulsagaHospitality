@@ -14,35 +14,7 @@ let ready = false;
 
 async function ensure(sql) {
   if (ready) return;
-  if (!(await sql.schema.hasTable('legal_policies'))) {
-    await sql.schema.createTable('legal_policies', (t) => {
-      t.string('slug', 40).primary();
-      t.string('title', 160).notNullable();
-      t.text('body', 'longtext').nullable();
-      t.string('pdf_id', 36).nullable();
-      t.string('pdf_name', 200).nullable();
-      t.integer('version').notNullable().defaultTo(1);
-      t.string('updated_by', 120).nullable();
-      t.timestamp('updated_at').defaultTo(sql.fn.now());
-    });
-  }
-  if (!(await sql.schema.hasTable('policy_acceptances'))) {
-    await sql.schema.createTable('policy_acceptances', (t) => {
-      t.increments('id');
-      t.string('context', 20).notNullable().index();
-      t.string('name', 120).nullable();
-      t.string('email', 255).notNullable().index();
-      t.string('phone', 30).nullable();
-      t.string('reference', 80).nullable();
-      t.string('policies', 255).notNullable();
-      t.string('ip', 64).nullable();
-      t.string('user_agent', 255).nullable();
-      t.timestamp('created_at').defaultTo(sql.fn.now());
-    });
-  }
-  for (const d of DEFAULTS) {
-    if (!(await sql('legal_policies').where({ slug: d.slug }).first())) await sql('legal_policies').insert(d);
-  }
+  await sql('legal_policies').insert(DEFAULTS).onConflict('slug').ignore();
   ready = true;
 }
 

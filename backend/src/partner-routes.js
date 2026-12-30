@@ -38,7 +38,7 @@ export function createPartnerRouter({ sql, notify, upload, saveImage, adminMail 
   // WhatsApp alerts are best-effort: never let them fail or slow down a portal request.
   const wa = (task) => { Promise.resolve().then(() => task(notify)).catch((e) => console.error('WhatsApp hook failed:', e.message)); };
   // Adds the Razorpay payment status (set for WhatsApp bookings) to booking rows shown in the portal.
-  const withPayment = async (rows) => { const pay = await paymentMap(sql, rows.map((r) => r.id)).catch(() => new Map()); return rows.map((r) => ({ ...r, paymentStatus: pay.get(r.id)?.status ?? null })); };
+  const withPayment = async (rows) => { const pay = await paymentMap(sql, rows.map((r) => r.id)); return rows.map((r) => ({ ...r, paymentStatus: pay.get(r.id)?.status ?? null })); };
   const router = express.Router();
 
   router.post('/login', async (req, res) => {
@@ -162,7 +162,7 @@ export function createPartnerRouter({ sql, notify, upload, saveImage, adminMail 
   });
   property.delete('/rooms/:roomId', async (req, res) => {
     const room = await ownRoom(req);
-    await sql.transaction(async (trx) => { await trx('room_inventory').where({ room_id: room.id }).delete(); await trx('partner_rooms').where({ id: room.id }).delete(); });
+    await sql.transaction(async (trx) => { await trx('partner_rooms').where({id:room.id,resort_id:req.resortId}).forUpdate().first(); if (await trx('partner_bookings').where({room_id:room.id}).first('id')) throw fail(409, 'Room has booking history. Deactivate it instead of deleting.'); await trx('room_inventory').where({ room_id: room.id }).delete(); await trx('partner_rooms').where({ id: room.id }).delete(); });
     res.json({ id: room.id });
   });
 
@@ -176,7 +176,9 @@ export function createPartnerRouter({ sql, notify, upload, saveImage, adminMail 
     const room = await ownRoom(req);
     const d = z.object({ dates: z.array(day).min(1).max(366), availableUnits: z.number().int().min(0).max(room.total_units), stopSell: z.boolean().default(false), minStay: z.number().int().min(1).max(30).default(1), rate: z.number().int().min(0).max(10000000).nullable().default(null) }).strict().parse(req.body);
     await sql.transaction(async (trx) => {
-      for (const date of d.dates) await trx('room_inventory').insert({ room_id: room.id, stay_date: date, available_units: d.availableUnits, stop_sell: d.stopSell, min_stay: d.minStay, rate: d.rate }).onConflict(['room_id', 'stay_date']).merge();
+      const lockedRoom=await trx('partner_rooms').where({id:room.id,resort_id:req.resortId}).forUpdate().first(); if (!lockedRoom) throw fail(404, 'Room not found.');
+      for(const date of [...new Set(d.dates)].sort()){ const [{n}]=await trx('partner_bookings').where({room_id:room.id}).whereIn('status',['CONFIRMED','CHECKED_IN']).where('check_in','<=',date).where('check_out','>',date).count({n:'*'}); if(d.availableUnits>Math.max(0,lockedRoom.total_units-Number(n))) throw fail(409,'Cannot set availability above remaining capacity.'); }
+      for (const date of [...new Set(d.dates)].sort()) await trx('room_inventory').insert({ room_id: room.id, stay_date: date, available_units: d.availableUnits, stop_sell: d.stopSell, min_stay: d.minStay, rate: d.rate }).onConflict(['room_id', 'stay_date']).merge();
     });
     res.json({ updated: d.dates.length });
   });
@@ -187,7 +189,7 @@ export function createPartnerRouter({ sql, notify, upload, saveImage, adminMail 
     if (d.roomId && !(await sql('partner_rooms').where({ id: d.roomId, resort_id: req.resortId }).first())) throw fail(400, 'Choose a room from this property.');
     const bookingId = await sql.transaction(async (trx) => {
       const [newId] = await trx('partner_bookings').insert({ resort_id: req.resortId, room_id: d.roomId ?? null, guest_name: d.guestName, guest_contact: d.guestContact, check_in: d.checkIn, check_out: d.checkOut, guests: d.guests, amount: d.amount, status: 'PENDING' });
-      if (d.status !== 'PENDING') await applyBookingStatus(trx, { id: newId, resort_id: req.resortId, check_in: d.checkIn, check_out: d.checkOut, room_id: null, inventory_held: false }, d.status, d.roomId ?? null);
+      if (d.status !== 'PENDING') await applyBookingStatus(trx, { id: newId, resort_id: req.resortId, check_in: d.checkIn, check_out: d.checkOut, room_id: null, inventory_held: false, guests:d.guests }, d.status, d.roomId ?? null);
       return newId;
     });
     wa((n) => n?.bookingCreated(req.resortId, { id: bookingId, guestName: d.guestName, guestContact: d.guestContact, checkIn: d.checkIn, checkOut: d.checkOut, guests: d.guests, status: d.status }));

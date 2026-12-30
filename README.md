@@ -53,3 +53,16 @@ domain verified. Codes are kept only in server memory, expire after 10 minutes, 
 and are rate-limited. No email address, OTP, or newsletter subscription is written to a database;
 successful verification only confirms the address for that request. In-memory challenges are cleared
 when the server restarts and are not shared across multiple server instances.
+
+## Travel marketplace preview
+
+The /compare route now supports holiday packages, hotels/resorts and sample travel
+agents. Search by destination/city/hotel, compare up to three offers, filter by
+agent, hotel, inclusions and budget, and review suggested itineraries.
+
+The fictional agents, property alternatives and package prices are gated to
+`VITE_PRESENTATION_PREVIEW=true`. Build the private presentation with
+`npx vite build --config vite.presentation.config.ts`. The ordinary build
+continues to use the existing hospitality catalogue; real travel-agent inventory,
+agent approvals, package rates and availability must be connected on the backend
+before enabling production booking. The sample catalogue is not a real quotation.

@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useRouterState } from "@tanstack/react-router";
 import { useContentPersistence, type SaveStatus } from "@/lib/content-persistence";
 import alpineResort from "@/assets/destinations/alpine-resort.jpg";
 import destinationHero from "@/assets/destinations/destination-hero-reference.jpg";
@@ -19,7 +20,7 @@ import { initialDestinations, type Destination } from "@/lib/destination-data";
 import { hotels } from "@/lib/hotel-data";
 import { initialNetworkPartners } from "@/lib/partner-data";
 import { apiRequest } from "@/lib/experience-api";
-import { isLiveEntry, mergeLive, type LiveProperty } from "@/lib/partner-live";
+import { mergeLive, mergePlans, type LiveProperty, type PublicCollections } from "@/lib/partner-live";
 import {
   initialResortPageContent,
   initialResorts,
@@ -29,9 +30,11 @@ import {
   type ResortRoom,
 } from "@/lib/resort-data";
 import {
+  defaultMembershipPlans,
   initialMembershipOfferMedia,
   initialMembershipPageContent,
   type MembershipPageContent,
+  type MembershipPlan,
 } from "@/lib/membership-data";
 
 export type { Resort, ResortDetailContent, ResortPageContent, ResortRoom } from "@/lib/resort-data";
@@ -208,6 +211,10 @@ export type HomeContent = {
     footnote: string;
     scrollLabel: string;
     scrollEyebrow: string;
+    hotelEyebrow?: string;
+    hotelTitle?: string;
+    hotelDescription?: string;
+    hotelPrimaryLabel?: string;
     image: HomeMedia;
     globe: HomeMedia;
     perks: [string, string, string];
@@ -320,6 +327,7 @@ export const initialFooterContent: FooterContent = {
     { label: "Membership", href: "/membership" },
     { label: "Destinations", href: "/destinations" },
     { label: "Resorts", href: "/resorts" },
+    { label: "Compare stays", href: "/compare" },
     { label: "Experiences", href: "/experiences" },
     { label: "Our Network", href: "/#hospitality-network" },
     { label: "About Us", href: "/about" },
@@ -437,7 +445,7 @@ export const initialAboutPageContent: AboutPageContent = {
       description: "Connect with a collection built around shared values.",
     },
   ],
-  founderName: "XYZ",
+  founderName: "",
   founderTitle: "Founder & Director",
   founderMessage:
     "Gulsaga is a vision for more thoughtful travel—bringing together meaningful stays, creative experiences and the people who make every place memorable.",
@@ -508,7 +516,12 @@ export const initialHomeContent: HomeContent = {
       "A luxury holiday membership with stays at curated resorts, art residencies and destination wedding experiences.",
     primaryLabel: "Become a Member",
     secondaryLabel: "Explore Destinations",
-    image: image("Gulsaga mountain resort", alpineResort),
+    hotelEyebrow: "Stays across India",
+    hotelTitle: "Where will you wake up?",
+    hotelDescription:
+      "Compare hotels and resorts side by side, then request a quote for your dates.",
+    hotelPrimaryLabel: "Search stays",
+    image: image("Juna Mahal heritage resort", adminBannerImage),
     globe: image("Floating resort globe"),
     perks: ["Curated Resort Stays", "Exclusive Member Benefits", "Flexible Holiday Planning"],
     footnote: "*Membership refund terms apply.",
@@ -651,6 +664,7 @@ export const visibilityPages = [
   { id: "/membership", label: "Membership" },
   { id: "/destinations", label: "Destinations" },
   { id: "/resorts", label: "Resorts" },
+  { id: "/compare", label: "Compare stays" },
   { id: "/experiences", label: "Experiences" },
   { id: "/network", label: "Our Network" },
   { id: "/about", label: "About" },
@@ -731,6 +745,11 @@ type HomeContentContextValue = {
   updateMembershipOfferMedia: (media: HomeMedia) => void;
   createPreviewMedia: (file: File) => HomeMedia;
   contentLoaded: boolean;
+  catalogueSource: "database" | "fallback";
+  plansSource: "database" | "fallback";
+  membershipPlans: MembershipPlan[];
+  catalogueError: string;
+  retryCatalogue: () => void;
   saveStatus: SaveStatus;
 };
 
@@ -831,50 +850,61 @@ export function HomeContentProvider({ children }: { children: ReactNode }) {
       (hidden) => hidden === id || (id.startsWith("/") && id.startsWith(`${hidden}/`)),
     );
   const previewUrls = useRef<string[]>([]);
+  const editing = useRouterState({ select: state => state.location.pathname === "/admin" });
   const [live, setLive] = useState<LiveProperty[]>([]);
 
-  useEffect(() => {
-    void apiRequest<{ rows: LiveProperty[] }>("public/partner-properties")
-      .then(({ data }) => setLive(data.rows))
-      .catch(() => undefined);
+  const [collections, setCollections] = useState<PublicCollections>();
+  const [catalogueLoaded, setCatalogueLoaded] = useState(false);
+  const [catalogueError, setCatalogueError] = useState("");
+  const [catalogueAttempt, setCatalogueAttempt] = useState(0);
+  const retryCatalogue = useCallback(() => {
+    setCatalogueError("");
+    setCatalogueLoaded(false);
+    setCatalogueAttempt((n) => n + 1);
   }, []);
+  useEffect(() => {
+    if (import.meta.env.VITE_PRESENTATION_PREVIEW === "true") {
+      setCatalogueLoaded(true);
+      return;
+    }
+    const controller = new AbortController();
+    const { signal } = controller;
+    setCatalogueError("");
+    void Promise.allSettled([
+      apiRequest<{ rows: LiveProperty[] }>("public/partner-properties", { signal }),
+      apiRequest<{ collections: PublicCollections }>("public/hospitality", { signal }),
+    ]).then(([properties, bundle]) => {
+      if (signal.aborted) return;
+      if (properties.status === "fulfilled") setLive(properties.value.data.rows);
+      if (bundle.status === "fulfilled") setCollections(bundle.value.data.collections);
+      const failed = [properties, bundle].find(result => result.status === "rejected");
+      if (failed) {
+        const msg = failed.reason instanceof Error ? failed.reason.message : "Service unavailable.";
+        setCatalogueError("Could not refresh property listings. " + msg);
+      }
+      setCatalogueLoaded(true);
+    });
+    return () => controller.abort();
+  }, [editing, catalogueAttempt]);
 
-  // Published partner properties are shown on the public pages but never saved into the editable content.
-  const liveNames = new Set(live.map((item) => item.name.toLowerCase()));
-  const merged = useMemo(
-    () => mergeLive({ resorts, destinations, partners: content.network.partners }, live),
-    [resorts, destinations, content.network.partners, live],
+  // Keep the original page data in the editor. SQL-only entries must never be copied into a page revision.
+  const merged = useMemo(() => {
+    const base = { resorts, destinations, partners: content.network.partners };
+    return editing ? base : mergeLive(base, live, collections);
+  }, [resorts, destinations, content.network.partners, live, collections, editing]);
+  const catalogueSource: "database" | "fallback" =
+    (collections?.resorts?.length ?? 0) > 0 || live.length > 0 ? "database" : "fallback";
+  const mergedPlans = useMemo(
+    () =>
+      editing
+        ? { plans: membershipPageContent.tiers ?? defaultMembershipPlans, source: "fallback" as const }
+        : mergePlans(membershipPageContent.tiers ?? defaultMembershipPlans, collections),
+    [membershipPageContent.tiers, collections, editing],
   );
   const shownContent = useMemo(
     () => ({ ...content, network: { ...content.network, partners: merged.partners } }),
     [content, merged.partners],
   );
-  const saveContent = (next: HomeContent) =>
-    updateContent({
-      ...next,
-      network: {
-        ...next.network,
-        partners: next.network.partners.filter((item) => !isLiveEntry(item.id)),
-      },
-    });
-  const saveResorts = (next: Resort[]) =>
-    updateResorts(next.filter((item) => !isLiveEntry(item.id)));
-  const saveDestinations = (next: Destination[]) =>
-    updateDestinations(
-      next
-        .filter((item) => !isLiveEntry(item.id))
-        .map((item) =>
-          item.detail?.stays
-            ? {
-                ...item,
-                detail: {
-                  ...item.detail,
-                  stays: item.detail.stays.filter((stay) => !liveNames.has(stay.name.toLowerCase())),
-                },
-              }
-            : item,
-        ),
-    );
 
   useEffect(
     () => () => {
@@ -903,7 +933,7 @@ export function HomeContentProvider({ children }: { children: ReactNode }) {
         loginPageContent,
         updateLoginPageContent,
         content: shownContent,
-        updateContent: saveContent,
+        updateContent,
         footerContent,
         updateFooterContent,
         contactPageContent,
@@ -919,18 +949,23 @@ export function HomeContentProvider({ children }: { children: ReactNode }) {
         networkPageContent,
         updateNetworkPageContent,
         destinations: merged.destinations,
-        updateDestinations: saveDestinations,
+        updateDestinations,
         resortPageContent,
         updateResortPageContent,
         resorts: merged.resorts,
-        updateResorts: saveResorts,
+        updateResorts,
         membershipPageContent,
         updateMembershipPageContent,
         membershipOfferMedia,
         updateMembershipOfferMedia,
         createPreviewMedia,
-        contentLoaded: persistence.hydrated,
-        saveStatus: persistence.status,
+        contentLoaded: persistence.hydrated && catalogueLoaded,
+        catalogueSource,
+        plansSource: mergedPlans.source,
+        membershipPlans: mergedPlans.plans,
+        catalogueError,
+        retryCatalogue,
+        saveStatus: catalogueError && !editing ? { state: "error", message: catalogueError } : persistence.status,
       }}
     >
       {children}

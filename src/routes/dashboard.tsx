@@ -8,6 +8,7 @@ export const Route = createFileRoute("/dashboard")({
     pageHead(
       "Member dashboard",
       "Your Gulsaga membership, bookings, experiences and member offers.",
+      { robots: "noindex, nofollow" },
     ),
   component: ProtectedDashboard,
 });

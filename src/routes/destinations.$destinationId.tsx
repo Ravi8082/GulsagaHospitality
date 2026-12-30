@@ -23,16 +23,17 @@ import { useHomeContent } from "@/lib/home-content";
 import type { HomeMedia } from "@/lib/home-content";
 import { destinationSlug, findDestination } from "@/lib/destination-data";
 import { pageHead } from "@/lib/hotel-data";
+import { hotelMarketDefaults } from "@/lib/travel-marketplace";
 
 export const Route = createFileRoute("/destinations/$destinationId")({
   head: () =>
-    pageHead("Destination details", "Explore a Gulsaga destination, its places and partner stays."),
+    pageHead("Hotels and Resorts in Destination", "Explore a Gulsaga destination, its places to visit and stays to compare."),
   component: DestinationDetails,
 });
 
 const highlightIcons = [Waves, Leaf, Mountain, Binoculars];
 
-function MediaView({ media, eager = false }: { media: HomeMedia; eager?: boolean }) {
+function MediaView({ media, eager = true }: { media: HomeMedia; eager?: boolean }) {
   return media.type === "video" ? (
     <video aria-label={media.name} controls muted playsInline preload="none" src={media.src} />
   ) : (
@@ -48,8 +49,19 @@ function MediaView({ media, eager = false }: { media: HomeMedia; eager?: boolean
 
 function DestinationDetails() {
   const { destinationId } = Route.useParams();
-  const { destinations, resorts } = useHomeContent();
+  const { destinations, resorts, contentLoaded } = useHomeContent();
   const destination = findDestination(destinations, destinationId);
+
+  if (!contentLoaded) {
+    return (
+      <Layout>
+        <section className="destination-not-found" role="status">
+          <p className="eyebrow">LOADING DESTINATION</p>
+          <h1>Loading destination details…</h1>
+        </section>
+      </Layout>
+    );
+  }
 
   if (!destination) {
     return (
@@ -133,8 +145,15 @@ function DestinationDetails() {
             <p className="dd-tagline">{detail.tagline || destination.subtitle}</p>
             <p className="dd-intro">{destination.description}</p>
             <div className="dd-actions">
-              <a className="dd-gold" href="#dd-resorts">
-                Explore Resorts <ArrowRight size={16} />
+              <Link
+                className="dd-gold"
+                to="/compare"
+                search={{ ...hotelMarketDefaults, destination: destination.name }}
+              >
+                Compare stays in {destination.name} <ArrowRight size={16} />
+              </Link>
+              <a className="dd-ghost" href="#dd-resorts">
+                Explore Resorts
               </a>
               {detail.video ? (
                 <a className="dd-ghost" href="#dd-video">
@@ -225,7 +244,11 @@ function DestinationDetails() {
           </div>
           {stays.length ? (
             <div className="dd-grid dd-grid-3">
-              {stays.map((stay) => (
+              {stays.map((stay) => {
+                const matched = resorts.find(
+                  (r) => r.name.toLowerCase() === stay.name.toLowerCase(),
+                );
+                return (
                 <article className="dd-card" key={stay.name}>
                   {stay.media ? <MediaView media={stay.media} /> : null}
                   <div className="dd-card-row">
@@ -241,14 +264,37 @@ function DestinationDetails() {
                           <MapPin size={14} /> {stay.location}
                         </p>
                       )}
-                      {stay.price ? <p className="dd-price">From {stay.price} / night</p> : null}
+                      {stay.price ? (
+                        <p className="dd-price">
+                          {/on request|enquiry/i.test(stay.price)
+                            ? "Rate on request"
+                            : `From ${stay.price} / night`}
+                        </p>
+                      ) : null}
                     </div>
-                    <Link className="dd-arrow" to="/resorts" aria-label={`View ${stay.name}`}>
-                      <ArrowRight size={16} />
-                    </Link>
+                    {matched ? (
+                      <Link
+                        className="dd-arrow"
+                        to="/resorts/$resortId"
+                        params={{ resortId: matched.id }}
+                        aria-label={`View ${stay.name}`}
+                      >
+                        <ArrowRight size={16} />
+                      </Link>
+                    ) : (
+                      <Link
+                        className="dd-arrow"
+                        to="/compare"
+                        search={{ ...hotelMarketDefaults, destination: destination.name }}
+                        aria-label={`Compare stays near ${stay.name}`}
+                      >
+                        <ArrowRight size={16} />
+                      </Link>
+                    )}
                   </div>
                 </article>
-              ))}
+                );
+              })}
             </div>
           ) : (
             <p className="dd-empty">
@@ -323,7 +369,7 @@ function DestinationDetails() {
                 <iframe
                   className="dd-map"
                   title={`${destination.name} map`}
-                  loading="lazy"
+                  loading="eager"
                   src={`https://www.openstreetmap.org/export/embed.html?bbox=${lng - 0.6}%2C${lat - 0.4}%2C${lng + 0.6}%2C${lat + 0.4}&layer=mapnik&marker=${lat}%2C${lng}`}
                 />
               ) : null}
@@ -336,6 +382,16 @@ function DestinationDetails() {
                     <MapPin size={16} /> {name}
                   </li>
                 ))}
+                <li>
+                  <a
+                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(destination.name + ", India")}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{ textDecoration: "underline", fontWeight: 700, color: "#0b2339" }}
+                  >
+                    Open {destination.name} in Google Maps →
+                  </a>
+                </li>
               </ul>
             </div>
           </section>

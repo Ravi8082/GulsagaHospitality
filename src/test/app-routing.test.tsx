@@ -33,6 +33,11 @@ describe("App routing", () => {
     expect(router.matchRoutes("/membership").at(-1)?.routeId).toBe("/membership");
   });
 
+  it("matches the new comparison route", () => {
+    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+    expect(router.matchRoutes("/compare").at(-1)?.routeId).toBe("/compare");
+  });
+
   it("matches the contact page", () => {
     const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
 

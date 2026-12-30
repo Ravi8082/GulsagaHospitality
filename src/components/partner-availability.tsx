@@ -72,15 +72,25 @@ export function AvailabilityView({ property }: { property: Prop }) {
   const stats = useMemo(() => {
     let open = 0;
     let stopped = 0;
+    let unconfigured = 0;
+    let past = 0;
     let custom = 0;
     for (const d of days) {
       const s = saved[d];
-      if (s?.stopSell || s?.availableUnits === 0) stopped++;
+      if (d < today) {
+        past++;
+        continue;
+      }
+      if (!s) {
+        unconfigured++;
+        continue;
+      }
+      if (s.stopSell || s.availableUnits === 0) stopped++;
       else open++;
-      if (s?.rate != null) custom++;
+      if (s.rate != null) custom++;
     }
-    return { open, stopped, custom };
-  }, [days, saved]);
+    return { open, stopped, unconfigured, past, custom };
+  }, [days, saved, today]);
 
   const pick = (filter: (date: string, dow: number) => boolean) =>
     setSelected(
@@ -140,8 +150,9 @@ export function AvailabilityView({ property }: { property: Prop }) {
     <section className="partner-card">
       <h2>Rates & Availability</h2>
       <p className="partner-note">
-        Pick the dates on the calendar, then set rooms, nightly rate and rules. Dates you do not
-        change keep the room&apos;s base rate and full availability.
+        Select dates on the calendar to configure rooms, nightly rates, minimum stays or stop-sell.
+        Only configured dates show as open or closed — unconfigured dates appear as &ldquo;Calendar
+        not confirmed&rdquo; on the public site.
       </p>
       {error ? <p role="alert">{error}</p> : null}
       {notice ? <p className="pcal-notice" role="status">{notice}</p> : null}
@@ -181,9 +192,11 @@ export function AvailabilityView({ property }: { property: Prop }) {
       </div>
 
       <div className="pcal-legend">
-        <span><i data-k="open" /> Open ({stats.open})</span>
+        <span><i data-k="open" /> Open configured ({stats.open})</span>
         <span><i data-k="closed" /> Closed / sold out ({stats.stopped})</span>
+        <span><i data-k="unset" /> Not configured ({stats.unconfigured})</span>
         <span><i data-k="custom" /> Custom rate ({stats.custom})</span>
+        {stats.past > 0 ? <span>Past ({stats.past})</span> : null}
       </div>
 
       <div className="pcal-grid" role="grid">
@@ -213,7 +226,13 @@ export function AvailabilityView({ property }: { property: Prop }) {
               <b>{Number(d.slice(8))}</b>
               <span className="pcal-rate">{money(s?.rate ?? room.base_rate)}</span>
               <small>
-                {isClosed ? "Closed" : `${s?.availableUnits ?? room.total_units}/${room.total_units} rooms`}
+                {past
+                  ? "Past"
+                  : !s
+                    ? "Not configured"
+                    : isClosed
+                      ? "Closed"
+                      : `${s.availableUnits}/${room.total_units} rooms`}
                 {s && s.minStay > 1 ? ` · ${s.minStay}N` : ""}
               </small>
             </button>

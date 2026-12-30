@@ -144,6 +144,10 @@ function NetworkPage() {
     destinations.find((destination) => destination.id === pickedDestination?.id) ?? destinations[0];
   const [formMessage, setFormMessage] = useState("");
 
+  const listedBrands = useMemo(
+    () => partners.filter((p) => !/\[?\s*sample\s*\]?/i.test(p.name)),
+    [partners],
+  );
   const cities = useMemo(
     () => [...new Set(destinations.map((destination) => destination.name))],
     [destinations],
@@ -171,7 +175,7 @@ function NetworkPage() {
   const handlePartnerEnquiry = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
-    const subject = encodeURIComponent("Hospitality partnership enquiry â€” Gulsaga");
+    const subject = encodeURIComponent("Hospitality partnership enquiry — Gulsaga");
     const body = encodeURIComponent(
       [
         `Name: ${formData.get("name")}`,
@@ -206,25 +210,25 @@ function NetworkPage() {
                 Explore Partners <ArrowRight size={17} />
               </a>
               <a className="network-watch-link" href="#network-map">
-                <span>â–¶</span> Explore the network
+                <span>▶</span> Explore the network
               </a>
             </div>
           </div>
           <div className="network-hero-stats">
             <div>
               <BedDouble />
-              <strong>{partners.length}+</strong>
-              <span>Partner brands</span>
+              <strong>{listedBrands.length}</strong>
+              <span>Listed brands (preview)</span>
             </div>
             <div>
               <MapPin />
-              <strong>{destinations.length}+</strong>
+              <strong>{destinations.length}</strong>
               <span>Destinations</span>
             </div>
             <div>
               <Handshake />
               <strong>5</strong>
-              <span>Ways to stay</span>
+              <span>Stay categories</span>
             </div>
             <div>
               <Gem />
@@ -300,8 +304,8 @@ function NetworkPage() {
                 <div className="network-map-stats">
                   <div>
                     <BedDouble />
-                    <strong>{partners.length}</strong>
-                    <span>Partner brands</span>
+                    <strong>{listedBrands.length}</strong>
+                    <span>Listed brands</span>
                   </div>
                   <div>
                     <Mountain />
@@ -349,7 +353,7 @@ function NetworkPage() {
                   />
                   {destinations.map((destination) => (
                     <g
-                      className={`network-map-pin${selectedDestination.id === destination.id ? " selected" : ""}`}
+                      className={`network-map-pin${selectedDestination?.id === destination.id ? " selected" : ""}`}
                       key={destination.id}
                       role="button"
                       tabIndex={0}
@@ -365,7 +369,7 @@ function NetworkPage() {
                       <circle
                         cx={(destination.mapX / 100) * 260 + 40}
                         cy={(destination.mapY / 100) * 285 + 48}
-                        r={selectedDestination.id === destination.id ? 13 : 9}
+                        r={selectedDestination?.id === destination.id ? 13 : 9}
                       />
                       <circle
                         className="network-map-pin-core"
@@ -529,8 +533,8 @@ function NetworkPage() {
                 </div>
               )}
               <p className="network-admin-note">
-                Partner details and both audience benefit sections are editable in{" "}
-                <strong>Admin â†’ Home page â†’ Hospitality network</strong>.
+                Listed partner brands and logos are shown for preview only; availability and active
+                participation are confirmed on enquiry.
               </p>
             </section>
 
@@ -634,7 +638,7 @@ function NetworkPage() {
             </section>
             <section className="network-updates-card">
               <p className="eyebrow">BECOME A PARTNER</p>
-              <h2>Letâ€™s create memorable stays together.</h2>
+              <h2>Let’s create memorable stays together.</h2>
               <a href="#become-partner">
                 Start a conversation <ArrowRight size={14} />
               </a>
@@ -646,7 +650,7 @@ function NetworkPage() {
           <div className="network-enquiry-copy">
             <p className="eyebrow">PARTNERSHIP ENQUIRY</p>
             <h2>
-              Letâ€™s build something
+              Let’s build something
               <br />
               <em>remarkable together.</em>
             </h2>
@@ -709,11 +713,11 @@ function NetworkPage() {
               <textarea
                 name="message"
                 rows={3}
-                placeholder="Property overview, experiences and partnership goalsâ€¦"
+                placeholder="Property overview, experiences and partnership goals…"
               />
             </label>
             <Button type="submit">
-              Send partnership enquiry <ArrowRight size={16} />
+              Open email draft <ArrowRight size={16} />
             </Button>
             {formMessage && (
               <p className="network-form-message" role="status">

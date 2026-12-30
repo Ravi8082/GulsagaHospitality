@@ -1,5 +1,5 @@
 import express from 'express';
-import { backsFor, ensureBacks } from './member-backs.js';
+import { backsFor } from './member-backs.js';
 
 const BOOKED = ['CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT'];
 const month = (d) => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}` };
@@ -109,14 +109,12 @@ export function createAdminOpsRouter({ db, sql, audit, adminMail, notify, config
     if (!Number.isFinite(amount) || amount <= 0 || amount > 100000000) return res.status(400).json({ message: 'Enter a valid amount.' });
     const user = await db.communityUser.findUnique({ where: { id: String(req.params.id) }, select: { id: true } });
     if (!user) return res.status(404).json({ message: 'Member not found.' });
-    await ensureBacks(sql);
     await sql('member_backs').insert({ user_id: user.id, kind, amount, note, created_by: req.user.email });
     await audit(db, req.user, `BACK_${kind}`, user.id);
     res.status(201).json(await backsFor(sql, user.id));
   });
 
   router.delete('/members/:id/backs/:entryId', async (req, res) => {
-    await ensureBacks(sql);
     await sql('member_backs').where({ id: Number(req.params.entryId), user_id: String(req.params.id) }).delete();
     await audit(db, req.user, 'BACK_DELETE', String(req.params.id));
     res.json(await backsFor(sql, String(req.params.id)));
@@ -165,8 +163,7 @@ export function createAdminOpsRouter({ db, sql, audit, adminMail, notify, config
     const numbers = (process.env.WHATSAPP_ADMIN_NUMBERS || '').split(',').map((x) => x.trim()).filter(Boolean);
     const mask = (v) => (v.length > 4 ? `${'•'.repeat(v.length - 4)}${v.slice(-4)}` : v);
     const emails = await db.emailNotification.findMany({ orderBy: { createdAt: 'desc' }, take: 30, select: { id: true, recipient: true, subject: true, state: true, attempts: true, lastError: true, createdAt: true } });
-    let whatsapp = [];
-    try { whatsapp = await sql('whatsapp_messages').whereIn('kind', ['alert', 'booking', 'enquiry']).where('direction', 'out').orderBy('id', 'desc').limit(30).select('id', 'phone', 'kind', 'body', 'status', 'created_at as at'); } catch { whatsapp = []; }
+    const whatsapp = await sql('whatsapp_messages').whereIn('kind', ['alert', 'booking', 'enquiry']).where('direction', 'out').orderBy('id', 'desc').limit(30).select('id', 'phone', 'kind', 'body', 'status', 'created_at as at');
     res.json({
       channels: {
         email: { configured: Boolean(config?.MAIL_PROVIDER), provider: config?.MAIL_PROVIDER ?? null, to: config?.COMPANY_NOTIFICATION_EMAIL ?? null },

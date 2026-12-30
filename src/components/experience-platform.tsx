@@ -26,6 +26,7 @@ import {
 import { Button } from "@/components/ui/button";
 import {
   apiRequest,
+  mediaSrc,
   protectedMediaUrl,
   updateCsrfToken,
   uploadExperience,
@@ -67,7 +68,7 @@ const categories = [
   { slug: "romantic-getaways", label: "Romantic Getaways" },
 ];
 const experiencePreviewEnabled =
-  import.meta.env.DEV || import.meta.env.VITE_EXPERIENCE_DEMO_MODE === "true";
+  import.meta.env.VITE_PRESENTATION_PREVIEW === "true" || import.meta.env.VITE_EXPERIENCE_DEMO_MODE === "true";
 
 const ratingLabels = [
   ["hospitalityRating", "Hospitality"],
@@ -111,7 +112,7 @@ function ExperienceMedia({
   protectedContent = false,
   className = "",
 }: {
-  media?: ExperienceMedia;
+  media?: ExperienceMedia | undefined;
   protectedContent?: boolean;
   className?: string;
 }) {
@@ -133,7 +134,7 @@ function ExperienceMedia({
           if (active) setFailed(true);
         });
     } else {
-      setSrc(media.url);
+      setSrc(mediaSrc(media.url));
     }
     return () => {
       active = false;
@@ -154,14 +155,14 @@ function ExperienceMedia({
       <video
         className={className}
         src={src}
-        poster={media.thumbnailUrl ?? undefined}
+        poster={media.thumbnailUrl ? mediaSrc(media.thumbnailUrl) : undefined}
         controls
         preload="metadata"
         aria-label={media.altText ?? "Member travel video"}
       />
     );
   }
-  return <img className={className} src={src} alt={media.altText ?? "Member travel experience"} />;
+  return <img className={className} src={src} onError={() => setFailed(true)} alt={media.altText ?? "Member travel experience"} />;
 }
 
 export function ExperienceSignIn({
@@ -498,10 +499,13 @@ function ExperienceDetail({
   );
 }
 
-export function PublicExperiences() {
+export function PublicExperiences({ initialCategory = "" }: { initialCategory?: string }) {
   const { experiencesPageContent } = useHomeContent();
   const [rows, setRows] = useState<Experience[]>([]);
-  const [category, setCategory] = useState("");
+  const [category, setCategory] = useState(initialCategory);
+  useEffect(() => {
+    setCategory(initialCategory);
+  }, [initialCategory]);
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState("latest");
   const [selected, setSelected] = useState<Experience | null>(null);
@@ -593,46 +597,90 @@ export function PublicExperiences() {
     ]
       .filter(Boolean)
       .join(" · ");
+  const isArtResidency = category === "art-residency";
+  const isWeddings = category === "destination-weddings";
+  const heroTitleMain = isArtResidency
+    ? "Art Residencies"
+    : isWeddings
+      ? "Destination Weddings"
+      : experiencesPageContent.heroTitle;
+  const heroTitleSub = isArtResidency
+    ? "Across India."
+    : isWeddings
+      ? "Thoughtfully Hosted."
+      : experiencesPageContent.heroHighlight;
+  const heroEyebrowText = isArtResidency
+    ? "GULSAGA · ART RESIDENCIES"
+    : isWeddings
+      ? "GULSAGA · CELEBRATIONS"
+      : experiencesPageContent.heroEyebrow;
+  const heroDescText = isArtResidency
+    ? "Seasonal studio retreats for visual artists, writers and craftspeople at participating Indian stays. Dates, studio access and terms are confirmed by enquiry."
+    : isWeddings
+      ? "Intimate courtyard, heritage and lakeside wedding venues with coordinated room blocks. Share your estimated guest count and season to request a venue briefing."
+      : experiencesPageContent.heroDescription;
   return (
     <div className="experience-page">
       <section className="experience-hero" style={{ backgroundImage: `url("${heroImage}")` }}>
         <div className="experience-hero-shade" />
         <div className="experience-hero-inner">
           <div>
-            <p className="eyebrow">{experiencesPageContent.heroEyebrow}</p>
+            <p className="eyebrow">{heroEyebrowText}</p>
             <h1>
-              {experiencesPageContent.heroTitle}
+              {heroTitleMain}
               <br />
-              <em>{experiencesPageContent.heroHighlight}</em>
+              <em>{heroTitleSub}</em>
             </h1>
-            <p className="experience-hero-copy">{experiencesPageContent.heroDescription}</p>
+            <p className="experience-hero-copy">{heroDescText}</p>
             <div className="experience-hero-actions">
-              <Button asChild>
-                <Link to="/experiences/share">
-                  <UploadCloud /> Share Your Experience <ArrowRight />
-                </Link>
-              </Button>
-              <a href="#member-stories" className="experience-hero-secondary">
-                <span>
-                  <Play size={15} fill="currentColor" />
-                </span>{" "}
-                Watch Stories
-              </a>
+              {isArtResidency ? (
+                <Button asChild>
+                  <Link to="/contact" search={{ hotel: "", category: "art-residency" }}>
+                    Enquire about a residency <ArrowRight />
+                  </Link>
+                </Button>
+              ) : isWeddings ? (
+                <Button asChild>
+                  <Link to="/contact" search={{ hotel: "", category: "destination-weddings" }}>
+                    Plan a wedding <ArrowRight />
+                  </Link>
+                </Button>
+              ) : (
+                <Button asChild>
+                  <Link to="/experiences/share">
+                    <UploadCloud /> Share Your Experience <ArrowRight />
+                  </Link>
+                </Button>
+              )}
+              {visibleRows.length > 0 ? (
+                <a href="#member-stories" className="experience-hero-secondary">
+                  <span>
+                    <Play size={15} fill="currentColor" />
+                  </span>{" "}
+                  Watch Stories
+                </a>
+              ) : null}
             </div>
           </div>
           <div className="experience-hero-note">
-            <span>01 — COMMUNITY</span>
-            <span>Honest memories. Thoughtfully shared.</span>
+            <span>{isArtResidency ? "02 — RESIDENCIES" : isWeddings ? "03 — WEDDINGS" : "01 — COMMUNITY"}</span>
+            <span>
+              {isArtResidency
+                ? "Studio time, calm stays, local craft."
+                : isWeddings
+                  ? "Intimate gatherings, transparent venue guidance."
+                  : "Honest memories. Thoughtfully shared."}
+            </span>
           </div>
         </div>
         <div className="experience-trust-strip">
-          {[
+          {([
             [BadgeCheck, previewMode ? "Preview Stories" : "Approved Stories"],
             [FileImage, "Photos & Videos"],
             [UsersRound, previewMode ? "Sample Content" : "Real Member Stories"],
             [ShieldCheck, "Admin Reviewed"],
             [Star, "Rate & Review"],
-          ].map(([Icon, text]) => (
+          ] as const).map(([Icon, text]) => (
             <div key={String(text)}>
               <Icon size={22} />
               <span>{String(text)}</span>
@@ -788,20 +836,20 @@ function UploadPreview({ file, onRemove }: { file: File; onRemove: () => void })
   );
 }
 
-export function ShareExperience({ experienceId }: { experienceId?: string }) {
+export function ShareExperience({ experienceId }: { experienceId?: string | undefined }) {
   const [member, setMember] = useState(false);
   const [checkingMember, setCheckingMember] = useState(true);
   const [categoriesData, setCategoriesData] = useState<ExperienceCategory[]>([]);
   const [destinations, setDestinations] = useState<DestinationOption[]>([]);
   const [resorts, setResorts] = useState<ResortOption[]>([]);
   const [files, setFiles] = useState<File[]>([]);
-  const [rating, setRating] = useState(5);
+  const [rating, setRating] = useState(0);
   const [ratings, setRatings] = useState<Record<string, number>>({
-    hospitalityRating: 5,
-    cleanlinessRating: 5,
-    locationRating: 5,
-    amenitiesRating: 5,
-    foodRating: 5,
+    hospitalityRating: 0,
+    cleanlinessRating: 0,
+    locationRating: 0,
+    amenitiesRating: 0,
+    foodRating: 0,
   });
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -993,12 +1041,12 @@ export function ShareExperience({ experienceId }: { experienceId?: string }) {
             </p>
           )}
           <div className="experience-form-steps">
-            {[
+            {([
               ["01", "Experience details", "experience-details"],
               ["02", "Upload media", "experience-media"],
               ["03", "Ratings & review", "experience-ratings"],
               ["04", "Submit", "experience-submit"],
-            ].map(([number, label, target], index) => (
+            ] as const).map(([number, label, target], index) => (
               <button
                 type="button"
                 key={target}
@@ -1207,6 +1255,7 @@ export function ShareExperience({ experienceId }: { experienceId?: string }) {
                       setRatings({ ...ratings, [key]: Number(event.target.value) })
                     }
                   >
+                    <option value={0}>Not rated</option>
                     {[5, 4, 3, 2, 1].map((score) => (
                       <option value={score} key={score}>
                         {score} {score === 1 ? "star" : "stars"}
@@ -1386,12 +1435,12 @@ export function MemberExperiencesDashboard() {
       ) : (
         <>
           <div className="experience-dashboard-stats">
-            {[
+            {([
               ["My stories", counts.ALL, UsersRound],
               ["Approved", counts.APPROVED, Check],
               ["Pending review", counts.PENDING, Eye],
               ["Needs attention", counts.REJECTED, CircleAlert],
-            ].map(([label, value, Icon]) => (
+            ] as const).map(([label, value, Icon]) => (
               <div key={String(label)}>
                 <span>
                   <Icon size={17} /> {String(label)}
@@ -1474,7 +1523,7 @@ type AdminIdentity = {
   permissions: string[];
 };
 
-function AdminMedia({ media }: { media: ExperienceMedia }) {
+function AdminMedia({ media }: { media: ExperienceMedia | undefined }) {
   return <ExperienceMedia media={media} protectedContent />;
 }
 

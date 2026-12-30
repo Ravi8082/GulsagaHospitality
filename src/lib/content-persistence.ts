@@ -1,13 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { apiBase, apiRequest } from "@/lib/experience-api";
+import { apiRequest, mediaSrc, storedMediaUrl } from "@/lib/experience-api";
 
 export type SaveStatus = {
   state: "idle" | "saving" | "saved" | "error";
   message?: string;
 };
-
-const mediaPath = "/api/public/media/";
-const origin = apiBase.replace(/\/api$/, "");
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -32,10 +29,6 @@ function mapStrings(value: unknown, change: (text: string) => string): unknown {
   return value;
 }
 
-const toBrowserUrl = (text: string) => (text.startsWith(mediaPath) ? origin + text : text);
-const toStoredUrl = (text: string) =>
-  origin && text.startsWith(origin + mediaPath) ? text.slice(origin.length) : text;
-
 async function uploadBlobs(value: unknown, files: Map<string, File>): Promise<unknown> {
   const blobs = new Set<string>();
   mapStrings(value, (text) => {
@@ -53,7 +46,7 @@ async function uploadBlobs(value: unknown, files: Map<string, File>): Promise<un
       method: "POST",
       body,
     });
-    uploaded.set(blob, origin + data.url);
+    uploaded.set(blob, mediaSrc(data.url));
   }
   return mapStrings(value, (text) => uploaded.get(text) ?? text);
 }
@@ -74,6 +67,7 @@ export function useContentPersistence() {
   }, []);
 
   useEffect(() => {
+    if (import.meta.env.VITE_PRESENTATION_PREVIEW === "true") { setHydrated(true); return; }
     let active = true;
     apiRequest<{ content: Record<string, { data: unknown }> }>("public/site-content")
       .then(({ data }) => {
@@ -81,7 +75,7 @@ export function useContentPersistence() {
         for (const [key, slot] of slots.current) {
           const stored = data.content[key]?.data;
           if (stored !== undefined) {
-            slot.apply(deepMerge(slot.initial, mapStrings(stored, toBrowserUrl)));
+            slot.apply(deepMerge(slot.initial, mapStrings(stored, mediaSrc)));
           }
         }
       })
@@ -109,7 +103,7 @@ export function useContentPersistence() {
       }
       await apiRequest(`admin/site-content/${key}`, {
         method: "PUT",
-        body: JSON.stringify({ data: mapStrings(withUploads, toStoredUrl) }),
+        body: JSON.stringify({ data: mapStrings(withUploads, storedMediaUrl) }),
       });
       setStatus({ state: "saved", message: "All changes saved to the database." });
     } catch (error) {

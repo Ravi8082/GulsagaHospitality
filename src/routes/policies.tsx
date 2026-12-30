@@ -60,6 +60,9 @@ function Policies() {
               {p.title}
             </button>
           ))}
+          <a href="/cancellation" className="policy-tab-link" role="tab" aria-selected={false}>
+            Cancellation &amp; Refunds
+          </a>
         </div>
         {error && !current ? <p className="policy-note">{error}</p> : null}
         {current ? (

@@ -317,7 +317,7 @@ function OverviewView({ property, go }: { property: Property; go: (module: Modul
         style={
           data.property.imageUrl
             ? {
-                backgroundImage: `linear-gradient(90deg,#071a33ee,#071a3355),url(${data.property.imageUrl})`,
+                backgroundImage: `linear-gradient(90deg,#071a33ee,#071a3355),url(${mediaSrc(data.property.imageUrl)})`,
               }
             : undefined
         }
@@ -337,6 +337,39 @@ function OverviewView({ property, go }: { property: Property; go: (module: Modul
             <strong>{value}</strong>
           </div>
         ))}
+      </div>
+      <div className="partner-grid">
+        <section className="partner-card partner-wide">
+          <h3>
+            Recent Bookings{" "}
+            <button className="partner-link" onClick={() => go("Bookings")}>
+              View all
+            </button>
+          </h3>
+          <BookingTable rows={data.recentBookings} />
+        </section>
+        <section className="partner-card">
+          <h3>
+            New Enquiries &amp; Leads{" "}
+            <button className="partner-link" onClick={() => go("Enquiries & Leads")}>
+              View all
+            </button>
+          </h3>
+          {data.recentEnquiries.length === 0 ? (
+            <p>No enquiries yet.</p>
+          ) : (
+            <ul className="partner-list">
+              {data.recentEnquiries.map((e) => (
+                <li key={e.id}>
+                  <strong>
+                    {e.kind} — {e.name}
+                  </strong>
+                  <small>{e.status}</small>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       </div>
       <div className="partner-grid">
         <section className="partner-card">
@@ -375,39 +408,6 @@ function OverviewView({ property, go }: { property: Property; go: (module: Modul
             <button onClick={() => go("Property Profile")}>Request Profile Change</button>
             <button onClick={() => go("Bookings")}>Add Booking</button>
           </div>
-        </section>
-      </div>
-      <div className="partner-grid">
-        <section className="partner-card partner-wide">
-          <h3>
-            Recent Bookings{" "}
-            <button className="partner-link" onClick={() => go("Bookings")}>
-              View all
-            </button>
-          </h3>
-          <BookingTable rows={data.recentBookings} />
-        </section>
-        <section className="partner-card">
-          <h3>
-            New Enquiries &amp; Leads{" "}
-            <button className="partner-link" onClick={() => go("Enquiries & Leads")}>
-              View all
-            </button>
-          </h3>
-          {data.recentEnquiries.length === 0 ? (
-            <p>No enquiries yet.</p>
-          ) : (
-            <ul className="partner-list">
-              {data.recentEnquiries.map((e) => (
-                <li key={e.id}>
-                  <strong>
-                    {e.kind} — {e.name}
-                  </strong>
-                  <small>{e.status}</small>
-                </li>
-              ))}
-            </ul>
-          )}
         </section>
       </div>
     </>

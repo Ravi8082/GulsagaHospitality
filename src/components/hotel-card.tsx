@@ -1,25 +1,38 @@
 import { ArrowUpRight, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Link } from "@tanstack/react-router";
-import { hotels } from "@/lib/hotel-data";
+import type { Resort } from "@/lib/resort-data";
 import { PreviewImage } from "@/components/preview-image";
-export function HotelCard({ hotel }: { hotel: (typeof hotels)[number] }) {
+
+export function HotelCard({ hotel }: { hotel: Resort }) {
   return (
     <article className="stay-card">
-      <Link to="/contact" search={{ hotel: hotel.name }} className="stay-image">
-        <PreviewImage src={hotel.image} alt={hotel.name} width={600} height={400} />
-        <span>{hotel.theme}</span>
+      <Link
+        to="/resorts/$resortId"
+        params={{ resortId: hotel.id }}
+        className="stay-image"
+      >
+        {hotel.media.type === "video" ? (
+          <video muted playsInline src={hotel.media.src} />
+        ) : (
+          <PreviewImage
+            src={hotel.media.src}
+            alt={hotel.name}
+            width={600}
+            height={400}
+          />
+        )}
+        <span>{hotel.detail.category}</span>
       </Link>
       <div className="stay-info">
-        <p className="stars">★★★★★</p>
         <h3>{hotel.name}</h3>
         <p>
-          <MapPin size={13} />
+          <MapPin size={13} aria-hidden="true" />
           {hotel.location}
         </p>
         <Button variant="link" asChild className="p-0">
-          <Link to="/contact" search={{ hotel: hotel.name }}>
-            Explore this stay <ArrowUpRight />
+          <Link to="/resorts/$resortId" params={{ resortId: hotel.id }}>
+            View stay <ArrowUpRight />
           </Link>
         </Button>
       </div>

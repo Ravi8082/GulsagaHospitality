@@ -15,6 +15,7 @@ export type ResortRoom = {
   amenities: string[];
   image: HomeMedia;
   previewOnly: boolean;
+  baseRate?: number | null;
 };
 
 export type ResortDetailContent = {
@@ -33,8 +34,11 @@ export type ResortDetailContent = {
 
 export type Resort = {
   id: string;
+  dbId?: number;
+  slug?: string;
   name: string;
   region: string;
+  stars?: number | null;
   location: string;
   description: string;
   tags: [string, string];

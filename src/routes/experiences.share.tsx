@@ -5,9 +5,8 @@ import { ShareExperience } from "@/components/experience-platform";
 import { pageHead } from "@/lib/hotel-data";
 
 export const Route = createFileRoute("/experiences/share")({
-  validateSearch: (search: Record<string, unknown>) => ({
-    edit: typeof search.edit === "string" ? search.edit : undefined,
-  }),
+  validateSearch: (search: Record<string, unknown>): { edit?: string | undefined } =>
+    typeof search["edit"] === "string" ? { edit: search["edit"] } : {},
   head: () =>
     pageHead(
       "Share Your Experience",

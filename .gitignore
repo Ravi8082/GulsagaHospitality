@@ -10,6 +10,7 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+preview-dist
 .output
 .vinxi
 .tanstack/**
@@ -35,5 +36,13 @@ dist-ssr
 .env
 .env.*
 !.env.example
+!/.env.development
 private-storage
 
+
+/test/.generated/
+
+backend/test/.generated/
+
+# Generated visual review PDFs (keep locally, do not bloat git history)
+Gulsaga-*Visual-Review.pdf

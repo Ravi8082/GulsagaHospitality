@@ -1033,10 +1033,7 @@
   }
 
   .membership-scroll {
-    bottom: 45px;
-    left: 6%;
-    right: auto;
-    font-size:11px;
+    display: none;
   }
 
   .membership-perk-strip {

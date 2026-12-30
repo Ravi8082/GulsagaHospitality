@@ -173,7 +173,7 @@
   text-align: center;
 }
 
-.footer-whatsapp > svg:last-child {
+.footer-whatsapp > svg {
   color: #061c2b !important;
 }
 

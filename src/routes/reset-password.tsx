@@ -63,6 +63,16 @@ function ResetPassword() {
                 Go to sign in <ArrowRight size={18} />
               </Link>
             </>
+          ) : !token ? (
+            <div className="login-form">
+              <p className="login-notice">
+                This password reset link is missing or incomplete. Request a new reset link from
+                the sign-in page.
+              </p>
+              <Link to="/login" className="login-submit">
+                Request a new link <ArrowRight size={18} />
+              </Link>
+            </div>
           ) : (
             <form onSubmit={submit} className="login-form">
               {(

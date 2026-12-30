@@ -21,30 +21,87 @@ import { Button } from "@/components/ui/button";
 import { Layout } from "@/components/hotel-layout";
 import { DestinationPitch } from "@/components/destination-pitch";
 import { PreviewImage } from "@/components/preview-image";
+import { RoomGuestsPicker } from "@/components/room-guests-picker";
 import { useHomeContent, type HomeMedia } from "@/lib/home-content";
+import { isSamplePublicResort, isVerifiedPublicResort } from "@/lib/partner-live";
 import { pageHead } from "@/lib/hotel-data";
+import { addCalendarDays, formatDisplayDate, hotelToday, nightsBetween } from "@/lib/hotel-home-search";
+import { legacyRoomGuests, occupancyLabel, parseRoomGuests, roomTotals } from "@/lib/room-guests";
+import { hotelMarketDefaults } from "@/lib/travel-marketplace";
+
+type ResortDetailSearch = {
+  destination?: string;
+  checkIn?: string;
+  checkOut?: string;
+  nights?: number;
+  rooms?: number;
+  guests?: number;
+  occupancy?: string;
+};
 
 export const Route = createFileRoute("/resorts/$resortId")({
-  head: () => pageHead("Resort details", "Explore a Gulsaga resort and enquire about your stay."),
+  validateSearch: (search: Record<string, unknown>): ResortDetailSearch => {
+    const out: ResortDetailSearch = {};
+    if (typeof search["destination"] === "string" && search["destination"].trim()) {
+      out.destination = search["destination"].trim().slice(0, 80);
+    }
+    if (typeof search["checkIn"] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(search["checkIn"])) {
+      out.checkIn = search["checkIn"];
+    }
+    if (typeof search["checkOut"] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(search["checkOut"])) {
+      out.checkOut = search["checkOut"];
+    }
+    const nights = Number(search["nights"]);
+    if (Number.isInteger(nights) && nights >= 1 && nights <= 14) out.nights = nights;
+    const rooms = Number(search["rooms"]);
+    if (Number.isInteger(rooms) && rooms >= 1 && rooms <= 3) out.rooms = rooms;
+    const guests = Number(search["guests"]);
+    if (Number.isInteger(guests) && guests >= 1 && guests <= 18) out.guests = guests;
+    if (typeof search["occupancy"] === "string" && search["occupancy"].length <= 500) {
+      if (parseRoomGuests(search["occupancy"])) out.occupancy = search["occupancy"];
+    }
+    return out;
+  },
+  head: () => pageHead("Stay details – Rooms and Facilities", "Explore rooms, facilities, location details and send an enquiry for your stay."),
   component: ResortDetails,
 });
 
 function ResortDetails() {
   const { resortId } = Route.useParams();
-  const { resorts } = useHomeContent();
-  const resort = resorts.find((item) => item.id === resortId);
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const { resorts, contentLoaded, footerContent } = useHomeContent();
+  const resort = resorts.find((item) => item.id === resortId || item.id === "partner-" + resortId);
   const [selectedMedia, setSelectedMedia] = useState<HomeMedia | null>(null);
-  const [checkIn, setCheckIn] = useState("");
+  const [checkIn, setCheckIn] = useState(search.checkIn ?? "");
+  const [checkOut, setCheckOut] = useState(search.checkOut ?? "");
+  const [occupancy, setOccupancy] = useState(
+    () => parseRoomGuests(search.occupancy) ?? legacyRoomGuests(search.rooms ?? 1, search.guests ?? 2),
+  );
+  const [formError, setFormError] = useState("");
+  const today = hotelToday();
+  const totals = roomTotals(occupancy);
+
+  if (!contentLoaded) {
+    return (
+      <Layout resortMode>
+        <section className="resort-detail-not-found" role="status">
+          <p className="eyebrow">LOADING STAY</p>
+          <h1>Loading property details…</h1>
+        </section>
+      </Layout>
+    );
+  }
 
   if (!resort) {
     return (
       <Layout resortMode>
         <section className="resort-detail-not-found">
           <p className="eyebrow">STAY NOT FOUND</p>
-          <h1>This resort is not in the collection.</h1>
+          <h1>This stay is not in the catalogue.</h1>
           <Button variant="outline" asChild>
-            <Link to="/resorts">
-              <ArrowLeft /> Back to resorts
+            <Link to="/compare" search={hotelMarketDefaults}>
+              <ArrowLeft /> Back to stays
             </Link>
           </Button>
         </section>
@@ -52,18 +109,26 @@ function ResortDetails() {
     );
   }
 
-  function localDateString(date: Date) {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    const day = String(date.getDate()).padStart(2, "0");
-    return `${year}-${month}-${day}`;
-  }
+  const backSearch = {
+    ...hotelMarketDefaults,
+    ...(search.destination ? { destination: search.destination } : {}),
+    ...(checkIn ? { date: checkIn } : {}),
+    ...(checkOut ? { checkout: checkOut } : {}),
+    nights: checkIn && checkOut ? Math.max(1, Math.min(14, nightsBetween(checkIn, checkOut) || 3)) : (search.nights ?? 3),
+    rooms: totals.rooms,
+    guests: totals.guests,
+    occupancy,
+  };
 
-  function nextDateString(date: string) {
-    const [year, month, day] = date.split("-").map(Number);
-    const nextDate = new Date(year ?? 0, (month ?? 1) - 1, (day ?? 1) + 1);
-    return localDateString(nextDate);
-  }
+  const contactSearch = {
+    hotel: resort.name,
+    ...(checkIn ? { checkIn } : {}),
+    ...(checkOut ? { checkOut } : {}),
+    ...(checkIn && checkOut ? { nights: nightsBetween(checkIn, checkOut) } : search.nights ? { nights: search.nights } : {}),
+    rooms: totals.rooms,
+    guests: totals.guests,
+    occupancy: JSON.stringify(occupancy),
+  };
 
   const detail = resort.detail;
   const heroMedia =
@@ -74,28 +139,52 @@ function ResortDetails() {
   const imageAlt = heroMedia.name || `${resort.name}, ${resort.location}`;
   const mapQuery = encodeURIComponent(`${resort.name}, ${resort.location}`);
   const mapUrl = `https://www.google.com/maps/search/?api=1&query=${mapQuery}`;
+
   const handleAvailabilityEnquiry = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const formData = new FormData(event.currentTarget);
-    const subject = encodeURIComponent(`Availability enquiry — ${resort.name}`);
-    const body = encodeURIComponent(
-      [
-        `Resort: ${resort.name}`,
-        `Check-in: ${formData.get("checkIn")}`,
-        `Check-out: ${formData.get("checkOut")}`,
-        `Guests: ${formData.get("guests")}`,
-        "",
-        "Please confirm current availability, room options and applicable membership terms.",
-      ].join("\n"),
-    );
-    window.location.href = `mailto:LuxuryTravel@gulsaga.com?subject=${subject}&body=${body}`;
+    setFormError("");
+    if (checkIn && checkIn < today) {
+      setFormError("Check-in date cannot be in the past.");
+      return;
+    }
+    if (checkIn && checkOut) {
+      const nights = nightsBetween(checkIn, checkOut);
+      if (nights < 1) {
+        setFormError("Choose a check-out date after check-in.");
+        return;
+      }
+      if (nights > 14) {
+        setFormError("Choose a stay of up to 14 nights.");
+        return;
+      }
+    }
+    void navigate({ to: "/contact", search: contactSearch });
   };
+
+  const mailtoSubject = encodeURIComponent(`Availability enquiry — ${resort.name}`);
+  const mailtoBody = encodeURIComponent(
+    [
+      `Property: ${resort.name}`,
+      ...(checkIn ? [`Check-in: ${formatDisplayDate(checkIn)}`] : []),
+      ...(checkOut ? [`Check-out: ${formatDisplayDate(checkOut)}`] : []),
+      `Rooms & guests: ${occupancyLabel(occupancy)}`,
+      "",
+      "Please confirm current availability, room options and applicable rates.",
+    ].join("\n"),
+  );
+
+  const isSampleResort = isSamplePublicResort(resort);
+  const showVerifiedBadge = isVerifiedPublicResort(resort);
 
   return (
     <Layout resortMode>
       <div className="resort-detail-page">
         <div className="resort-detail-breadcrumb">
-          <Link to="/resorts">Resorts</Link>
+          <Link to="/compare" search={backSearch}>
+            <ArrowLeft size={13} /> Back to results
+          </Link>
+          <ChevronRight size={13} />
+          <Link to="/resorts">Stays</Link>
           <ChevronRight size={13} />
           <Link to="/destinations">{resort.region}</Link>
           <ChevronRight size={13} />
@@ -174,14 +263,18 @@ function ResortDetails() {
             <p className="resort-detail-location">
               <MapPin size={16} /> {resort.location}
             </p>
-            {detail.verifiedPartner ? (
+            {showVerifiedBadge ? (
               <span className="resort-detail-verified">
                 <BadgeCheck size={15} /> Verified Gulsaga partner
               </span>
             ) : (
               <div className="resort-detail-trust-note">
                 <ShieldCheck size={17} />
-                <span>Property details and partner verification are confirmed on enquiry.</span>
+                <span>
+                  {isSampleResort
+                    ? "Sample listing — property details and partner verification require confirmation."
+                    : "Property details and partner verification are confirmed on enquiry."}
+                </span>
               </div>
             )}
             <p className="resort-detail-summary-copy">{resort.description}</p>
@@ -192,12 +285,12 @@ function ResortDetails() {
             </div>
             <div className="resort-detail-summary-actions">
               <Button size="lg" asChild>
-                <Link to="/contact" search={{ hotel: resort.name }}>
-                  Enquire about this stay <ArrowRight />
+                <Link to="/contact" search={contactSearch}>
+                  Send enquiry <ArrowRight />
                 </Link>
               </Button>
-              <Link to="/contact" search={{ hotel: resort.name }}>
-                <CalendarDays size={16} /> Ask about availability
+              <Link to="/compare" search={backSearch}>
+                <CalendarDays size={16} /> Back to comparison
               </Link>
             </div>
             <p className="resort-detail-no-rating">
@@ -224,7 +317,6 @@ function ResortDetails() {
 
         <main className="resort-detail-content">
           <div className="resort-detail-primary">
-            <DestinationPitch place={`${resort.region} ${resort.location}`} />
             <section className="resort-detail-section" id="overview">
               <p className="eyebrow">A GULSAGA STAY</p>
               <h2>The {resort.name} experience</h2>
@@ -238,8 +330,8 @@ function ResortDetails() {
             <section className="resort-detail-section" id="rooms">
               <div className="resort-detail-section-heading">
                 <div>
-                  <p className="eyebrow">STAY YOUR WAY</p>
-                  <h2>Rooms & suites</h2>
+                  <p className="eyebrow">CHOOSE A ROOM</p>
+                  <h2>Rooms &amp; suites</h2>
                 </div>
                 <span>Details confirmed on enquiry</span>
               </div>
@@ -271,9 +363,11 @@ function ResortDetails() {
                         <span>
                           {room.previewOnly
                             ? "Sample details · confirm with property"
-                            : "Rate confirmed on enquiry"}
+                            : room.baseRate
+                              ? `₹${room.baseRate.toLocaleString("en-IN")} / night · indicative, taxes extra`
+                              : "Rate confirmed on enquiry"}
                         </span>
-                        <Link to="/contact" search={{ hotel: resort.name }}>
+                        <Link to="/contact" search={contactSearch}>
                           Enquire <ArrowRight size={14} />
                         </Link>
                       </div>
@@ -282,10 +376,13 @@ function ResortDetails() {
                 ))}
               </div>
               <p className="resort-detail-preview-disclaimer">
-                No nightly prices are shown because verified live rates are not connected in this
-                preview.
+                {detail.rooms.some((r) => Boolean(r.baseRate))
+                  ? "Indicative base room rates come from the database; confirm final taxes, child charges and date-specific availability on enquiry."
+                  : "No nightly prices are shown because verified live rates are not connected for this property."}
               </p>
             </section>
+
+            <DestinationPitch place={`${resort.region} ${resort.location}`} />
 
             <section className="resort-detail-section" id="amenities">
               <p className="eyebrow">PROPERTY DETAILS</p>
@@ -390,43 +487,61 @@ function ResortDetails() {
 
             <section className="resort-detail-availability-card">
               <p className="eyebrow">PLAN A STAY</p>
-              <h2>Check availability</h2>
-              <form onSubmit={handleAvailabilityEnquiry}>
+              <h2>Request a quote</h2>
+              <form onSubmit={handleAvailabilityEnquiry} noValidate>
                 <label>
                   Check-in
                   <input
-                    min={localDateString(new Date())}
+                    min={today}
                     name="checkIn"
-                    onChange={(event) => setCheckIn(event.currentTarget.value)}
-                    onInput={(event) => setCheckIn(event.currentTarget.value)}
+                    value={checkIn}
+                    onChange={(event) => {
+                      const val = event.currentTarget.value;
+                      setCheckIn(val);
+                      setFormError("");
+                      if (checkOut && val && (checkOut <= val || nightsBetween(val, checkOut) > 14)) {
+                        setCheckOut("");
+                      }
+                    }}
                     type="date"
-                    required
                   />
                 </label>
                 <label>
                   Check-out
                   <input
-                    min={checkIn ? nextDateString(checkIn) : localDateString(new Date())}
+                    min={addCalendarDays(checkIn || today, 1)}
+                    max={checkIn ? addCalendarDays(checkIn, 14) : undefined}
                     name="checkOut"
+                    value={checkOut}
+                    disabled={!checkIn}
+                    onChange={(event) => {
+                      setCheckOut(event.currentTarget.value);
+                      setFormError("");
+                    }}
                     type="date"
-                    required
                   />
                 </label>
-                <label>
-                  Guests
-                  <select name="guests" defaultValue="2 adults">
-                    <option>1 adult</option>
-                    <option>2 adults</option>
-                    <option>2 adults, 1 child</option>
-                    <option>2 adults, 2 children</option>
-                    <option>3+ guests - confirm with Gulsaga</option>
-                  </select>
-                </label>
+                <div>
+                  <RoomGuestsPicker value={occupancy} onChange={setOccupancy} />
+                </div>
+                {formError && (
+                  <p role="alert" style={{ color: "#a3271c", fontSize: 13, fontWeight: 600, margin: 0 }}>
+                    {formError}
+                  </p>
+                )}
                 <Button type="submit">
-                  Ask about availability <ArrowRight size={15} />
+                  Continue to enquiry <ArrowRight size={15} />
                 </Button>
               </form>
-              <small>This opens an email enquiry; live availability is not connected here.</small>
+              <small>
+                Your dates and room allocation carry forward to the reviewable enquiry form.{" "}
+                <a
+                  href={`mailto:${footerContent.email}?subject=${mailtoSubject}&body=${mailtoBody}`}
+                  style={{ textDecoration: "underline" }}
+                >
+                  Prefer email?
+                </a>
+              </small>
             </section>
 
             <section className="resort-detail-membership-card">
@@ -455,8 +570,8 @@ function ResortDetails() {
             <p>Tell us what you have in mind and our team can help you explore this stay.</p>
           </div>
           <Button size="lg" asChild>
-            <Link to="/contact" search={{ hotel: resort.name }}>
-              Enquire with Gulsaga <ArrowRight />
+            <Link to="/contact" search={contactSearch}>
+              Send enquiry <ArrowRight />
             </Link>
           </Button>
         </section>

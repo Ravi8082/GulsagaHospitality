@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import { apiBase, apiRequest } from "@/lib/experience-api";
+import { mediaSrc, apiRequest } from "@/lib/experience-api";
 
 type Prop = { id: number; name: string };
 type Data = Partial<
@@ -26,7 +26,7 @@ const message = (error: unknown) =>
   error instanceof Error ? error.message : "Something went wrong.";
 const money = (value: number) => `₹${new Intl.NumberFormat("en-IN").format(value)}`;
 const base = (property: Prop, rest: string) => `partner/properties/${property.id}/${rest}`;
-export const mediaSrc = (url: string) => (url.startsWith("/api/") ? apiBase + url.slice(4) : url);
+export { mediaSrc };
 const thumb = (item: { data: Data }) => {
   const url = String(item.data.image ?? (item.data.type === "video" ? "" : (item.data.url ?? "")));
   return url && /^(https:|\/)/.test(url) ? mediaSrc(url) : "";

@@ -30,7 +30,11 @@ export const hotels = [
   },
 ];
 export const money = (n: number) => "₹" + n.toLocaleString("en-IN");
-export const pageHead = (title: string, description: string) => ({
+export const pageHead = (
+  title: string,
+  description: string,
+  options?: { robots?: string; canonical?: string },
+) => ({
   meta: [
     { title: title + " | Gulsaga Hospitality" },
     { name: "description", content: description },
@@ -38,5 +42,7 @@ export const pageHead = (title: string, description: string) => ({
     { property: "og:description", content: description },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary_large_image" },
+    ...(options?.robots ? [{ name: "robots", content: options.robots }] : []),
   ],
+  ...(options?.canonical ? { links: [{ rel: "canonical", href: options.canonical }] } : {}),
 });

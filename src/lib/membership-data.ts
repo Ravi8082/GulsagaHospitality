@@ -1,3 +1,6 @@
+import premium from "@/assets/resort-villa.jpg";
+import platinum from "@/assets/resort-river.jpg";
+import elite from "@/assets/destinations/juna-mahal.webp";
 import membershipHero from "@/assets/destinations/destination-hero-reference.jpg";
 import resortPool from "@/assets/destinations/resort-pool.jpg";
 import type { HomeMedia } from "@/lib/home-content";
@@ -34,10 +37,10 @@ export const defaultMembershipPlans: MembershipPlan[] = [
     name: "Premium",
     priceInr: 200000,
     years: 5,
-    image: "/membership/premium.jpg",
-    features: ["Up to 10 Resort Stays", "Access to Partner Resorts", "Member Exclusive Offers", "Priority Bookings"],
+    image: premium,
+    features: ["Indicative stay allowance (confirm on agreement)", "Access to Participating Resorts", "Member Offers (when published)", "Enquiry & Booking Support"],
     badge: "",
-    cta: "Choose Plan",
+    cta: "Request details",
     contactOnly: false,
   },
   {
@@ -45,10 +48,10 @@ export const defaultMembershipPlans: MembershipPlan[] = [
     name: "Platinum",
     priceInr: 350000,
     years: 5,
-    image: "/membership/platinum.jpg",
-    features: ["Up to 20 Resort Stays", "Art & Creative Residences", "Destination Wedding Access", "50% Back (Travel Credits)", "Dedicated Membership Advisor"],
-    badge: "Most Popular",
-    cta: "Choose Plan",
+    image: platinum,
+    features: ["Indicative stay allowance (confirm on agreement)", "Art & Creative Residences", "Destination Wedding Enquiry Access", "Terms per signed agreement", "Dedicated Membership Coordinator"],
+    badge: "",
+    cta: "Request details",
     contactOnly: false,
   },
   {
@@ -56,10 +59,10 @@ export const defaultMembershipPlans: MembershipPlan[] = [
     name: "Elite",
     priceInr: 500000,
     years: 5,
-    image: "/membership/elite.jpg",
-    features: ["Unlimited Resort Stays*", "Priority Event Access", "Complimentary Upgrades", "50% Back (Higher Value)", "Family Coverage (Up to 6)"],
+    image: elite,
+    features: ["Extended stay allowance (confirm on agreement)", "Priority Event Access", "Upgrade requests (subject to availability)", "Terms per signed agreement", "Family coverage (confirm limits)"],
     badge: "",
-    cta: "Choose Plan",
+    cta: "Request details",
     contactOnly: false,
   },
   {
@@ -67,11 +70,11 @@ export const defaultMembershipPlans: MembershipPlan[] = [
     name: "Custom",
     priceInr: 0,
     years: 5,
-    image: "/membership/custom.jpg",
+    image: resortPool,
     tagline: "Tailored for You",
-    features: ["Personalized Benefits", "Flexible Duration", "Group / Corporate Plans", "Special Requirements", "Dedicated Relationship Manager"],
+    features: ["Personalised Benefits", "Flexible Duration", "Group / Corporate Plans", "Special Requirements", "Dedicated Relationship Manager"],
     badge: "",
-    cta: "Enquire Now",
+    cta: "Request a quote",
     contactOnly: true,
   },
 ];
@@ -261,16 +264,16 @@ export const initialMembershipPageContent: MembershipPageContent = {
     "Stays at 5-star hotels and our own or associate properties, subject to availability",
     "Dedicated concierge support for planning every holiday",
   ],
-  price: "â‚¹5,50,000",
+  price: "₹5,50,000",
   taxNote: "+ GST",
-  downPaymentLabel: "Down payment Â· 30%",
-  downPayment: "â‚¹1,65,000",
+  downPaymentLabel: "Down payment · 30%",
+  downPayment: "₹1,65,000",
   balanceLabel: "Balance",
-  balance: "â‚¹3,85,000",
+  balance: "₹3,85,000",
   quarterlyLabel: "4 quarterly instalments",
-  quarterlyPayment: "â‚¹96,250",
+  quarterlyPayment: "₹96,250",
   monthlyLabel: "12 monthly instalments",
-  monthlyPayment: "â‚¹32,083.33",
+  monthlyPayment: "₹32,083.33",
   pricingNote:
     "Balance paid within one year. Monthly final instalment adjusted for rounding. Final schedule and benefits follow your signed agreement. Online payment is not available in this preview.",
   timelineHeading: "A five-year holiday journey",

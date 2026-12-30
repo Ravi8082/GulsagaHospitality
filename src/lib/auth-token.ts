@@ -22,7 +22,8 @@ export function clearToken(role: AuthRole) {
 
 export function roleForPath(path: string): AuthRole | null {
   const clean = path.replace(/^\/+/, "");
-  if (clean.startsWith("admin/") || clean.startsWith("auth/admin/")) return "admin";
+  if (clean.startsWith("admin/") || clean.startsWith("auth/admin/"))
+    return "admin";
   if (clean.startsWith("partner/")) return "partner";
   if (clean.startsWith("community/")) return "member";
   return null;

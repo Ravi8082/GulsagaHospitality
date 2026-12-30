@@ -167,9 +167,23 @@
   line-height: 1.6;
 }
 
-.info-content > .button {
+.info-content > .button,
+.info-content > a[data-slot="button"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   background: #122a40;
-  color: #fff;
+  color: #fcf8f1;
+}
+.info-content > .button:hover,
+.info-content > a[data-slot="button"]:hover {
+  background: #0b2339;
+  color: #ffffff;
+}
+.info-content > .button:focus-visible,
+.info-content > a[data-slot="button"]:focus-visible {
+  outline: 2px solid #c49b5b;
+  outline-offset: 3px;
 }
 
 .info-draft-notice {

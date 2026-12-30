@@ -12,6 +12,7 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import homeCss from "../home.css?url";
+import hotelHomeCss from "../hotel-home.css?url";
 import adminCss from "../admin.css?url";
 import destinationsCss from "../destinations.css?url";
 import destinationDetailCss from "../destination-detail.css?url";
@@ -96,6 +97,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   head: () => ({
     meta: [
       { charSet: "utf-8" },
+      ...(import.meta.env.VITE_PRESENTATION_PREVIEW === "true" ? [{ name:"robots", content:"noindex, nofollow" }] : []),
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "Gulsaga Hospitality" },
       {
@@ -187,6 +189,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       {
         rel: "stylesheet",
         href: mobileCss,
+      },
+      {
+        rel: "stylesheet",
+        href: hotelHomeCss,
       },
       {
         rel: "stylesheet",

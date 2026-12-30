@@ -7,7 +7,7 @@ export function PreviewImage({
   width,
   height,
   className,
-  loading = "lazy",
+  loading = "eager",
 }: {
   src: string;
   alt: string;

@@ -164,8 +164,8 @@ export function RoomsView({ property }: { property: Prop }) {
     <section className="partner-card">
       <h2>Rooms & Inventory</h2>
       <p className="partner-note">
-        Your room types, rates and live occupancy. Rooms are private to this portal and are not
-        published on the public site.
+        Active room types and indicative base rates appear on your public property listing.
+        Internal room counts, occupancy totals and notes stay private to this portal.
       </p>
       {error ? <p role="alert">{error}</p> : null}
 
@@ -189,6 +189,82 @@ export function RoomsView({ property }: { property: Prop }) {
           <strong>{money(stats.avg)}</strong>
         </div>
       </div>
+
+      {rooms.length === 0 ? (
+        <p className="partner-empty">No rooms yet. Add your first room type below.</p>
+      ) : (
+        <div className="prooms-grid" style={{ marginBottom: "1.25rem" }}>
+          {rooms.map((room) => (
+            <article key={room.id} className="prooms-card" data-off={!room.active}>
+              {room.image_url ? (
+                <img src={mediaSrc(room.image_url)} alt={room.name} loading="lazy" />
+              ) : (
+                <div className="prooms-noimg">No photo</div>
+              )}
+              <div className="prooms-body">
+                <header>
+                  <h4>{room.name}</h4>
+                  <span className="pstatus" data-s={room.active ? "APPROVED" : "REJECTED"}>
+                    {room.active ? "Active" : "Paused"}
+                  </span>
+                </header>
+                <p className="prooms-rate">
+                  {money(room.base_rate)} <small>/ night</small>
+                </p>
+                <p className="prooms-meta">
+                  Up to {room.capacity} guests · {room.total_units} room
+                  {room.total_units > 1 ? "s" : ""}
+                </p>
+                <div className="prooms-occ" title="Occupied tonight">
+                  <i
+                    style={{
+                      width: `${Math.round((room.occupiedTonight / Math.max(1, room.total_units)) * 100)}%`,
+                    }}
+                  />
+                </div>
+                <p className="prooms-meta">
+                  {room.occupiedTonight}/{room.total_units} occupied tonight · {room.upcomingBookings}{" "}
+                  upcoming booking{room.upcomingBookings === 1 ? "" : "s"}
+                </p>
+                {room.amenities.length ? (
+                  <p className="prooms-tags">
+                    {room.amenities.map((a) => (
+                      <span key={a}>{a}</span>
+                    ))}
+                  </p>
+                ) : null}
+                <div className="prooms-rate-tools">
+                  <span>Adjust rate</span>
+                  {[-10, 10, 20].map((p) => (
+                    <button
+                      key={p}
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void adjust(room, p)}
+                    >
+                      {p > 0 ? `+${p}%` : `${p}%`}
+                    </button>
+                  ))}
+                </div>
+                <div className="prooms-actions">
+                  <button className="partner-link" onClick={() => edit(room)}>
+                    Edit
+                  </button>
+                  <button className="partner-link" onClick={() => void toggle(room)}>
+                    {room.active ? "Pause" : "Activate"}
+                  </button>
+                  <button className="partner-link" onClick={() => void duplicate(room)}>
+                    Duplicate
+                  </button>
+                  <button className="partner-link danger" onClick={() => void remove(room)}>
+                    Delete
+                  </button>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
 
       <form className="prooms-form" onSubmit={save}>
         <h3>{editing ? "Edit room" : "Add a room type"}</h3>
@@ -299,82 +375,6 @@ export function RoomsView({ property }: { property: Prop }) {
           ) : null}
         </div>
       </form>
-
-      {rooms.length === 0 ? (
-        <p className="partner-empty">No rooms yet. Add your first room type above.</p>
-      ) : (
-        <div className="prooms-grid">
-          {rooms.map((room) => (
-            <article key={room.id} className="prooms-card" data-off={!room.active}>
-              {room.image_url ? (
-                <img src={mediaSrc(room.image_url)} alt={room.name} loading="lazy" />
-              ) : (
-                <div className="prooms-noimg">No photo</div>
-              )}
-              <div className="prooms-body">
-                <header>
-                  <h4>{room.name}</h4>
-                  <span className="pstatus" data-s={room.active ? "APPROVED" : "REJECTED"}>
-                    {room.active ? "Active" : "Paused"}
-                  </span>
-                </header>
-                <p className="prooms-rate">
-                  {money(room.base_rate)} <small>/ night</small>
-                </p>
-                <p className="prooms-meta">
-                  Up to {room.capacity} guests · {room.total_units} room
-                  {room.total_units > 1 ? "s" : ""}
-                </p>
-                <div className="prooms-occ" title="Occupied tonight">
-                  <i
-                    style={{
-                      width: `${Math.round((room.occupiedTonight / Math.max(1, room.total_units)) * 100)}%`,
-                    }}
-                  />
-                </div>
-                <p className="prooms-meta">
-                  {room.occupiedTonight}/{room.total_units} occupied tonight · {room.upcomingBookings}{" "}
-                  upcoming booking{room.upcomingBookings === 1 ? "" : "s"}
-                </p>
-                {room.amenities.length ? (
-                  <p className="prooms-tags">
-                    {room.amenities.map((a) => (
-                      <span key={a}>{a}</span>
-                    ))}
-                  </p>
-                ) : null}
-                <div className="prooms-rate-tools">
-                  <span>Adjust rate</span>
-                  {[-10, 10, 20].map((p) => (
-                    <button
-                      key={p}
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void adjust(room, p)}
-                    >
-                      {p > 0 ? `+${p}%` : `${p}%`}
-                    </button>
-                  ))}
-                </div>
-                <div className="prooms-actions">
-                  <button className="partner-link" onClick={() => edit(room)}>
-                    Edit
-                  </button>
-                  <button className="partner-link" onClick={() => void toggle(room)}>
-                    {room.active ? "Pause" : "Activate"}
-                  </button>
-                  <button className="partner-link" onClick={() => void duplicate(room)}>
-                    Duplicate
-                  </button>
-                  <button className="partner-link danger" onClick={() => void remove(room)}>
-                    Delete
-                  </button>
-                </div>
-              </div>
-            </article>
-          ))}
-        </div>
-      )}
     </section>
   );
 }

@@ -59,7 +59,23 @@
 .credential-actions .partner-link { display: inline-flex; align-items: center; gap: .3rem; }
 @media (max-width: 860px) { .partner-shell { grid-template-columns: 1fr; } .partner-side { position: static; height: auto; } }
 
-.partner-signout { margin-top: auto; }
+.partner-signout {
+  margin-top: auto;
+  width: 100%;
+  justify-content: center;
+  gap: .45rem;
+  background: transparent;
+  color: #fcf8f1;
+  border: 1px solid rgba(252, 248, 241, 0.35);
+}
+.partner-signout:hover,
+.partner-signout:focus-visible {
+  background: #12305a;
+  color: #d9b866;
+  border-color: #d9b866;
+  outline: 2px solid #d9b866;
+  outline-offset: 2px;
+}
 
 .visibility-list { list-style: none; padding: 0; display: grid; gap: .5rem; }
 .visibility-list li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .7rem 1rem; border: 1px solid #d9b86655; border-radius: 10px; }

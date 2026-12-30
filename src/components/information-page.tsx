@@ -179,7 +179,7 @@ export function InformationPage({ kind }: { kind: InfoPageKind }) {
             </div>
             <Button asChild>
               <Link to="/contact" search={{ hotel: "" }}>
-                Ask us a question <ArrowRight />
+                Still need help? <ArrowRight />
               </Link>
             </Button>
           </section>
@@ -220,7 +220,7 @@ export function InformationPage({ kind }: { kind: InfoPageKind }) {
             </p>
             <Button asChild>
               <Link to="/contact" search={{ hotel: "" }}>
-                Contact us <ArrowRight />
+                Send an enquiry <ArrowRight />
               </Link>
             </Button>
           </section>
@@ -355,7 +355,7 @@ function PartnerRegistration() {
           <textarea name="message" rows={4} maxLength={1000} required />
         </label>
         <Button type="submit">
-          <Handshake /> Send partnership enquiry
+          <Handshake /> Open email draft
         </Button>
         {submittedReference && (
           <p className="info-preview-note" role="status">

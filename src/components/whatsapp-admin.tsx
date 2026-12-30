@@ -12,6 +12,7 @@ type Status = {
 type Contact = { phone: string; name: string | null; opted_in: number | boolean };
 type PartnerNumber = { id: number; resort_id: number; phone: string; resortName: string | null };
 type WaBooking = {
+  paymentStatus: string | null;
   id: number;
   resortName: string | null;
   roomName: string | null;
@@ -83,7 +84,7 @@ export function WhatsAppAdmin() {
       .map((line) => line.trim())
       .filter(Boolean)
       .map((line) => {
-        const [phone, ...rest] = line.split(",");
+        const [phone = "", ...rest] = line.split(",");
         return { phone: phone.trim(), name: rest.join(",").trim() || undefined };
       });
 

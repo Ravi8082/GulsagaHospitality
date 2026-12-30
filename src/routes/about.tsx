@@ -128,29 +128,26 @@ function About() {
             </div>
           </div>
 
-          <section className="about-founder" aria-labelledby="about-founder-heading">
-            {about.founderImage ? (
-              <img
-                className="about-founder-image"
-                src={about.founderImage.src}
-                alt={`${about.founderName}, ${about.founderTitle}`}
-                loading="lazy"
-              />
-            ) : (
-              <div className="about-founder-placeholder" aria-label="Founder portrait not added">
-                <span>{about.founderName.trim().slice(0, 2).toUpperCase() || "XY"}</span>
-                <small>Founder portrait</small>
+          {about.founderName.trim() && !/^(xy|xyz|abc)$/i.test(about.founderName.trim()) && (
+            <section className="about-founder" aria-labelledby="about-founder-heading">
+              {about.founderImage ? (
+                <img
+                  className="about-founder-image"
+                  src={about.founderImage.src}
+                  alt={`${about.founderName}, ${about.founderTitle}`}
+                  loading="lazy"
+                />
+              ) : null}
+              <div className="about-founder-copy">
+                <p className="about-section-kicker">A NOTE FROM OUR FOUNDER</p>
+                <h2 id="about-founder-heading">A Message from the Founder</h2>
+                <Quote className="about-quote-icon" aria-hidden="true" />
+                <blockquote>{about.founderMessage}</blockquote>
+                <p className="about-founder-signature">{about.founderName}</p>
+                <p className="about-founder-title">{about.founderTitle}</p>
               </div>
-            )}
-            <div className="about-founder-copy">
-              <p className="about-section-kicker">A NOTE FROM OUR FOUNDER</p>
-              <h2 id="about-founder-heading">A Message from the Founder</h2>
-              <Quote className="about-quote-icon" aria-hidden="true" />
-              <blockquote>{about.founderMessage}</blockquote>
-              <p className="about-founder-signature">{about.founderName}</p>
-              <p className="about-founder-title">{about.founderTitle}</p>
-            </div>
-          </section>
+            </section>
+          )}
 
           <section className="about-journey" id="about-journey">
             <p className="about-section-kicker">HOW WE’RE GROWING</p>

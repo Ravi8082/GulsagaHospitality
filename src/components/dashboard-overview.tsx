@@ -55,10 +55,12 @@ export function DashboardOverview({
   resortCount,
   destinationCount,
   onNavigate,
+  role,
 }: {
   resortCount: number;
   destinationCount: number;
   onNavigate: (section: string) => void;
+  role?: string | undefined;
 }) {
   const [live, setLive] = useState<LiveCounts | null>(null);
   const [ov, setOv] = useState<Overview | null>(null);
@@ -151,7 +153,7 @@ export function DashboardOverview({
         style={{ backgroundImage: `url(${adminDashboardContent.heroMedia.src})` }}
       >
         <div>
-          <h1>Welcome, Admin</h1>
+          <h1>{role === "SUPER_ADMIN" ? "Welcome, Super Admin" : "Welcome, Admin"}</h1>
           <p>Here’s what’s happening at Gulsaga Hospitality today.</p>
         </div>
         <span className="admin-demo-notice">

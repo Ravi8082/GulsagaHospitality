@@ -83,6 +83,24 @@ function resolveApiBase() {
 
 export const apiBase = resolveApiBase();
 
+// Keep database references portable between development hosts and deployments.
+export function storedMediaUrl(value: string) {
+  if (value.startsWith(apiBase + "/public/media/")) return "/api" + value.slice(apiBase.length);
+  if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/api\/public\/media\//i.test(value))
+    return value.slice(value.indexOf("/api/"));
+  return value;
+}
+
+export function mediaSrc(value: string) {
+  const path = storedMediaUrl(value);
+  if (path.startsWith("/api/")) return apiBase + path.slice(4);
+  if (path.startsWith("api/public/media/")) return apiBase + path.slice(3);
+  // The experience API can supply absolute URLs using its own loopback host.
+  if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/api\/(community|admin)\/experiences\//i.test(path))
+    return apiBase + path.slice(path.indexOf("/api/") + 4);
+  return path;
+}
+
 let csrfToken = "";
 
 export function updateCsrfToken(value: string) {
@@ -104,6 +122,7 @@ export async function apiRequest<T>(
   path: string,
   options: RequestInit = {},
 ): Promise<ApiResponse<T>> {
+  if (import.meta.env.VITE_PRESENTATION_PREVIEW === "true") throw new Error("Live services are unavailable in this private preview.");
   const method = options.method?.toUpperCase() ?? "GET";
   const headers = new Headers(options.headers);
   if (options.body && !(options.body instanceof FormData) && !headers.has("Content-Type")) {
@@ -121,7 +140,7 @@ export async function apiRequest<T>(
     headers,
     credentials: "include",
   });
-  if (response.status === 403 && !["GET", "HEAD", "OPTIONS"].includes(method)) {
+  if (response.status === 403 && !["GET", "HEAD", "OPTIONS"].includes(method) && (await response.clone().json().catch(() => ({})))?.code === "CSRF_TOKEN_INVALID") {
     csrfToken = "";
     headers.set("X-CSRF-Token", await getCsrfToken());
     response = await fetch(`${apiBase}/${path.replace(/^\/+/, "")}`, {
@@ -131,7 +150,22 @@ export async function apiRequest<T>(
       credentials: "include",
     });
   }
-  const result = (await response.json().catch(() => ({}))) as T & {
+  if (response.status === 429) {
+    const retryAfterRaw = response.headers.get("Retry-After");
+    const retryAfter = retryAfterRaw && /^\d+$/.test(retryAfterRaw.trim()) ? Number(retryAfterRaw.trim()) : undefined;
+    const waitMsg = retryAfter
+      ? `Too many requests right now. Please wait about ${retryAfter} seconds and try again.`
+      : "Too many requests right now. Please wait a moment and try again.";
+    const err = new Error(waitMsg) as Error & { status?: number; retryAfter?: number };
+    err.status = 429;
+    if (retryAfter !== undefined) err.retryAfter = retryAfter;
+    throw err;
+  }
+  const result = (response.status === 204 ? {} : await response.json().catch(() => {
+    const err = new Error(`Invalid API response (HTTP ${response.status}).`) as Error & { status?: number };
+    err.status = response.status;
+    throw err;
+  })) as T & {
     message?: string;
     token?: string;
   };
@@ -139,8 +173,12 @@ export async function apiRequest<T>(
     if (response.ok && typeof result.token === "string") setToken(role, result.token);
     if (/logout$/.test(path) || (response.status === 401 && jwt)) clearToken(role);
   }
-  if (!response.ok) throw new Error(result.message || "The request could not be completed.");
-  return { data: result, message: result.message };
+  if (!response.ok) {
+    const err = new Error(result.message || "The request could not be completed.") as Error & { status?: number };
+    err.status = response.status;
+    throw err;
+  }
+  return result.message === undefined ? { data: result } : { data: result, message: result.message };
 }
 
 export async function uploadExperience(
@@ -148,6 +186,7 @@ export async function uploadExperience(
   onProgress: (progress: number) => void,
   experienceId?: string,
 ) {
+  if (import.meta.env.VITE_PRESENTATION_PREVIEW === "true") throw new Error("Uploads are unavailable in this private preview.");
   const csrf = await getCsrfToken();
   return new Promise<Experience>((resolve, reject) => {
     const request = new XMLHttpRequest();
@@ -187,7 +226,16 @@ export async function uploadExperience(
 }
 
 export async function protectedMediaUrl(url: string) {
-  const response = await fetch(url, { credentials: "include" });
+  const target = new URL(mediaSrc(url), window.location.href);
+  const base = new URL(apiBase + "/", window.location.href);
+  if (target.origin !== base.origin || !target.pathname.startsWith(base.pathname))
+    throw new Error("Invalid media service URL.");
+  const role = roleForPath(target.pathname.slice(base.pathname.length));
+  const jwt = role ? getToken(role) : "";
+  const response = await fetch(target, {
+    credentials: "include",
+    headers: jwt ? { Authorization: "Bearer " + jwt } : {},
+  });
   if (!response.ok) throw new Error("Media preview is unavailable.");
   return URL.createObjectURL(await response.blob());
 }

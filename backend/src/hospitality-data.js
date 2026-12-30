@@ -3,13 +3,14 @@ import { z } from "zod";
 import { fail } from "./security.js";
 
 const nullableText = (limit) => z.string().trim().max(limit).nullable().optional();
-const imageUrl = z
+const httpsUrl = z
   .string()
   .url()
   .max(600)
   .refine((value) => value.startsWith("https://"))
   .nullable()
   .optional();
+const imageUrl = httpsUrl.or(z.string().regex(/^\/api\/public\/media\/[0-9a-f-]{36}$/i));
 const order = z.number().int().min(0).max(10000);
 
 const safeUrl = z
@@ -33,7 +34,13 @@ const collections = {
         description: nullableText(12000),
         logo_url: imageUrl,
         image_url: imageUrl,
-        website: imageUrl,
+        website: z
+          .string()
+          .url()
+          .max(300)
+          .refine((value) => value.startsWith("https://"))
+          .nullable()
+          .optional(),
         lat: z.number().min(-90).max(90).nullable().optional(),
         lng: z.number().min(-180).max(180).nullable().optional(),
         verified: z.boolean().optional(),

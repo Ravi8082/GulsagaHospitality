@@ -117,5 +117,25 @@ export async function getPublicPartnerProperties({ sql }) {
     .where('r.listed', true)
     .orderBy('r.id', 'asc')
     .select('r.id', 'r.name', 'r.slug', 'r.location', 'r.category', 'r.description', 'r.image_url as imageUrl', 'p.logo_url as logoUrl', 'p.tagline', 'p.city', 'p.state');
-  return rows;
+  if (!rows.length) return rows;
+  const ids = rows.map(row => row.id);
+  const [rooms, media] = await Promise.all([
+    sql('partner_rooms').whereIn('resort_id', ids).where({ active: true }).orderBy('id')
+      .select('resort_id', 'name', 'description', 'image_url', 'capacity', 'base_rate', 'amenities'),
+    sql('partner_items').whereIn('resort_id', ids).where({ kind: 'media', status: 'APPROVED' })
+      .orderBy('id').select('resort_id', 'data'),
+  ]);
+  const properties = new Map(rows.map(row => [row.id, { ...row, rooms: [], gallery: [] }]));
+  for (const room of rooms) {
+    properties.get(room.resort_id).rooms.push({
+      name: room.name, description: room.description, capacity: room.capacity,
+      baseRate: room.base_rate ?? null,
+      imageUrl: room.image_url, amenities: JSON.parse(room.amenities || '[]'),
+    });
+  }
+  for (const item of media) {
+    const { type, url, caption } = JSON.parse(item.data);
+    properties.get(item.resort_id).gallery.push({ type, url, caption });
+  }
+  return [...properties.values()];
 }

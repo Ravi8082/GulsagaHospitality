@@ -1,5 +1,6 @@
 import { spawn, spawnSync } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
+import { checkApi } from "./dev-api.js";
 import { createConnection } from "node:net";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
@@ -36,7 +37,8 @@ function findBackend() {
 }
 
 function getApiBaseUrl(backendDir) {
-  const frontendEnv = readEnvFile(join(root, ".env.local"));
+  const frontendEnv = Object.assign({}, ...[".env.local", ".env.development", ".env.development.local"]
+    .map(name => readEnvFile(join(root, name))));
   const backendEnv = readEnvFile(join(backendDir, ".env"));
   return (
     process.env.VITE_API_BASE_URL ||
@@ -121,23 +123,12 @@ function startProcess(command, args, cwd, env = process.env) {
   return child;
 }
 
-async function apiIsReady(apiBaseUrl) {
-  try {
-    const response = await fetch(`${apiBaseUrl}/public/site-content`, {
-      signal: AbortSignal.timeout(2000),
-    });
-    return response.ok;
-  } catch {
-    return false;
-  }
-}
-
-async function waitForApi(apiBaseUrl) {
-  for (let attempt = 0; attempt < 40; attempt += 1) {
-    if (await apiIsReady(apiBaseUrl)) return true;
+async function waitForApi(host, port) {
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    if (await canConnect(host, port)) return;
     await delay(500);
   }
-  return false;
+  throw new Error("The API did not start. Check the backend logs.");
 }
 
 async function stopChildren(exitCode = 0) {
@@ -173,34 +164,15 @@ try {
 
   await ensureLocalDatabase(backendDir);
   const apiBaseUrl = getApiBaseUrl(backendDir);
-  let apiStartedHere = false;
-  if (await apiIsReady(apiBaseUrl)) {
-    console.log(`Reusing the running API at ${apiBaseUrl}.`);
-  } else {
-    console.log(`Starting the Gulsaga API from ${backendDir}…`);
-    const backendEnv = readEnvFile(join(backendDir, ".env"));
-    const allowedOrigins = new Set(
-      (backendEnv.CORS_ALLOWED_ORIGINS ?? "")
-        .split(",")
-        .map((origin) => origin.trim())
-        .filter(Boolean),
-    );
-    for (let port = 8080; port <= 8090; port += 1) {
-      allowedOrigins.add(`http://127.0.0.1:${port}`);
-      allowedOrigins.add(`http://localhost:${port}`);
-    }
-    startProcess(process.execPath, ["--env-file=.env", "--watch", "src/server.js"], backendDir, {
-      ...process.env,
-      CORS_ALLOWED_ORIGINS: [...allowedOrigins].join(","),
-    });
-    apiStartedHere = true;
-    if (!(await waitForApi(apiBaseUrl))) {
-      throw new Error(
-        `The API did not become ready at ${apiBaseUrl}. Check the backend startup and database errors above.`,
-      );
-    }
-    console.log(`API is ready at ${apiBaseUrl}.`);
+  const { hostname, port } = new URL(apiBaseUrl);
+  const apiStartedHere = !(await canConnect(hostname, Number(port || 80)));
+  if (apiStartedHere) {
+    console.log("Starting the Gulsaga API...");
+    startProcess(process.execPath, ["--env-file=.env", "--watch", "src/server.js"], backendDir);
+    await waitForApi(hostname, Number(port || 80));
   }
+  await checkApi(apiBaseUrl);
+  console.log(apiStartedHere ? "API is ready." : "Reusing the compatible running API.");
 
   // WhatsApp gateway (OpenWA, Node 22). Optional: set OPENWA_DIR / OPENWA_NODE or keep the default sibling folders.
   const openwaDir = process.env.OPENWA_DIR || resolve(root, "..", "OpenWA");
@@ -217,7 +189,12 @@ try {
   const viteCli = join(root, "node_modules", "vite", "bin", "vite.js");
   if (!existsSync(viteCli)) throw new Error("Vite is not installed. Run npm install first.");
   console.log("Starting the frontend…");
-  startProcess(process.execPath, [viteCli, "dev", ...process.argv.slice(2)], root);
+  const args = process.argv.slice(2);
+  if (!args.some(arg => arg === "--port" || arg.startsWith("--port="))) args.push("--port", "8081");
+  startProcess(process.execPath, [viteCli, "dev", ...args], root, {
+    ...process.env,
+    VITE_API_BASE_URL: apiBaseUrl,
+  });
 
   if (!apiStartedHere) {
     console.log("The existing API will keep running when the frontend stops.");

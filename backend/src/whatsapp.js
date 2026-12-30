@@ -10,6 +10,7 @@ import crypto from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
 import { fail } from './security.js';
+import { applyBookingStatus } from './partner-bookings.js';
 
 // ---- Configuration (read at call time so tests / .env reloads work) ----
 const cfg = () => ({
@@ -88,72 +89,6 @@ async function openwa(path, { method = 'GET', body } = {}) {
 export const sendText = (chatId, text) =>
   openwa(`/sessions/${cfg().sessionId}/messages/send-text`, { method: 'POST', body: { chatId, text } });
 
-// ---- Storage: two small tables, created on first use so no Prisma migration is needed ----
-//   whatsapp_contacts: people we may message (opted_in = 1 means allowed to receive bulk messages)
-//   whatsapp_messages: log of every inbound / outbound message
-let tablesReady;
-function ensureTables(sql) {
-  tablesReady ||= (async () => {
-    if (!(await sql.schema.hasTable('whatsapp_contacts'))) {
-      await sql.schema.createTable('whatsapp_contacts', (t) => {
-        t.string('phone', 20).primary();
-        t.string('name', 120).nullable();
-        t.boolean('opted_in').notNullable().defaultTo(true);
-        t.timestamp('created_at').defaultTo(sql.fn.now());
-        t.timestamp('updated_at').defaultTo(sql.fn.now());
-      });
-    }
-    if (!(await sql.schema.hasTable('whatsapp_partner_numbers'))) {
-      // Staff phone numbers of each partner property: they receive booking/enquiry alerts and can reply CONFIRM/CANCEL.
-      await sql.schema.createTable('whatsapp_partner_numbers', (t) => {
-        t.increments('id');
-        t.integer('resort_id').notNullable().index();
-        t.string('phone', 20).notNullable();
-        t.string('name', 120).nullable();
-        t.unique(['resort_id', 'phone']);
-      });
-    }
-    if (!(await sql.schema.hasTable('whatsapp_sessions'))) {
-      // Conversation state for the guest booking / membership flows.
-      await sql.schema.createTable('whatsapp_sessions', (t) => {
-        t.string('phone', 30).primary();
-        t.string('flow', 20).notNullable();
-        t.string('step', 20).notNullable();
-        t.text('data').nullable();
-        t.timestamp('updated_at').defaultTo(sql.fn.now());
-      });
-    }
-    if (!(await sql.schema.hasTable('whatsapp_payments'))) {
-      // One Razorpay payment link per WhatsApp booking; status is refreshed by the poller below.
-      await sql.schema.createTable('whatsapp_payments', (t) => {
-        t.increments('id');
-        t.integer('booking_id').notNullable().index();
-        t.string('link_id', 60).nullable().unique(); // empty until the guest taps CONFIRM NOW / PAY
-        t.string('short_url', 255).nullable();
-        t.integer('amount').notNullable(); // rupees
-        t.string('status', 20).notNullable().defaultTo('created'); // requested (partner set the amount) | created (link sent) | paid | expired | cancelled
-        t.timestamp('created_at').defaultTo(sql.fn.now());
-        t.timestamp('paid_at').nullable();
-      });
-    } else {
-      // Older installs created these two columns NOT NULL; a "requested" payment has no link yet.
-      await sql.raw('ALTER TABLE whatsapp_payments MODIFY link_id VARCHAR(60) NULL, MODIFY short_url VARCHAR(255) NULL').catch(() => {});
-    }
-    if (!(await sql.schema.hasTable('whatsapp_messages'))) {
-      await sql.schema.createTable('whatsapp_messages', (t) => {
-        t.increments('id');
-        t.string('phone', 20).notNullable().index();
-        t.string('direction', 10).notNullable(); // 'in' | 'out'
-        t.string('kind', 12).notNullable(); // 'message' | 'auto-reply' | 'bulk'
-        t.text('body').nullable();
-        t.string('external_id', 120).nullable().unique(); // OpenWA message id: stops duplicate webhook retries
-        t.string('status', 20).notNullable().defaultTo('ok');
-        t.timestamp('created_at').defaultTo(sql.fn.now());
-      });
-    }
-  })().catch((e) => { tablesReady = undefined; throw e; });
-  return tablesReady;
-}
 const upsertContact = (sql, phone, name, optedIn) =>
   sql('whatsapp_contacts')
     .insert({ phone, name: name || null, opted_in: optedIn })
@@ -170,7 +105,7 @@ const defaultPrompt =
 
 // Real properties from the database, appended to the AI prompt.
 async function resortContext(sql) {
-  const rows = await sql('resorts').where({ listed: true }).select('name', 'location', 'category', 'stars').orderBy('sort_order').limit(60).catch(() => []);
+  const rows = await sql('resorts').where({ listed: true }).select('name', 'location', 'category', 'stars').orderBy('sort_order').limit(60);
   return rows.length ? '\n\nOur resorts:\n' + rows.map((r) => `- ${r.name} (${r.location}, ${r.stars} star, ${r.category})`).join('\n') : '';
 }
 
@@ -271,7 +206,6 @@ export function createWhatsappNotifier({ sql }) {
     const c = cfg();
     if (!phone || !c.apiKey || !c.sessionId) return; // not configured: skip silently
     try {
-      await ensureTables(sql);
       // Guests who sent STOP are never messaged; staff alerts ignore the opt-out list.
       if (!staff && (await sql('whatsapp_contacts').where({ phone, opted_in: false }).first())) return;
       let status = 'ok';
@@ -279,7 +213,7 @@ export function createWhatsappNotifier({ sql }) {
       await sql('whatsapp_messages').insert({ phone, direction: 'out', kind, body: text.slice(0, 2000), status });
     } catch (e) { console.error('WhatsApp notify error:', e.message); }
   };
-  const staffFor = async (resortId) => { await ensureTables(sql); return (await sql('whatsapp_partner_numbers').where({ resort_id: resortId })).map((r) => r.phone); };
+  const staffFor = async (resortId) => { return (await sql('whatsapp_partner_numbers').where({ resort_id: resortId })).map((r) => r.phone); };
   const resortName = async (resortId) => (await sql('resorts').where({ id: resortId }).first('name'))?.name || 'Gulsaga';
 
   return {
@@ -343,9 +277,18 @@ async function partnerCommand(sql, notify, phone, text) {
   let m;
   if ((m = t.match(/^(confirm|cancel)\s+#?(\d+)(?:\s+(?:₹|rs\.?\s*)?(\d[\d,]*))?/i))) {
     const status = m[1].toLowerCase() === 'confirm' ? 'CONFIRMED' : 'CANCELLED';
-    const row = await sql('partner_bookings').where({ id: Number(m[2]) }).whereIn('resort_id', resorts).first();
-    if (!row) return `Booking #${m[2]} was not found for your properties.`;
-    await sql('partner_bookings').where({ id: row.id }).update({ status });
+    let row;
+    try {
+      row=await sql.transaction(async trx=>{
+        const b=await trx('partner_bookings').where({id:Number(m[2])}).whereIn('resort_id',resorts).forUpdate().first();
+        if(!b)return null;
+        if(['CANCELLED','CHECKED_OUT'].includes(b.status))throw fail(409,'Booking is already closed.');
+        let roomId=b.room_id;
+        if(!roomId&&status==='CONFIRMED'){const active=await trx('partner_rooms').where({resort_id:b.resort_id,active:true}).select('id');if(active.length===1)roomId=active[0].id;}
+        await applyBookingStatus(trx,b,status,roomId??null);return b;
+      });
+    }catch(e){if(e.status===400||e.status===409)return 'Could not change booking: '+e.message;throw e;}
+    if(!row)return `Booking #${m[2]} was not found for your properties.`;
     const amount = m[3] ? Number(m[3].replace(/,/g, '')) : 0;
     if (status === 'CONFIRMED' && amount > 0 && razorpayOn()) await requestPayment(sql, row.id, amount);
     await notify.bookingStatus(row.resort_id, row.id); // tells the guest (with the CONFIRM NOW prompt when a payment is due)
@@ -425,7 +368,6 @@ async function createPaymentLink(sql, booking, guestName, phone, resortName, { a
 // payment status per booking id, for the admin and partner dashboards
 export async function paymentMap(sql, bookingIds) {
   if (!bookingIds.length) return new Map();
-  await ensureTables(sql);
   const rows = await sql('whatsapp_payments').whereIn('booking_id', bookingIds).orderBy('id');
   return new Map(rows.map((r) => [r.booking_id, { status: r.status, amount: r.amount }])); // latest row wins
 }
@@ -435,8 +377,8 @@ async function settlePayment(sql, notify, payment) {
   if (link.status === 'paid') {
     await sql('whatsapp_payments').where({ id: payment.id }).update({ status: 'paid', paid_at: sql.fn.now() });
     const booking = await sql('partner_bookings').where({ id: payment.booking_id }).first();
-    if (booking && booking.status === 'PENDING') await sql('partner_bookings').where({ id: booking.id }).update({ status: 'CONFIRMED' });
-    if (booking) await notify.bookingPaid(booking.resort_id, booking.id, payment.amount);
+    if (booking && ['CONFIRMED','CHECKED_IN'].includes(booking.status) && booking.inventory_held) await notify.bookingPaid(booking.resort_id, booking.id, payment.amount);
+    else if(booking) await notify.adminAlert?.(`Payment received for booking #${booking.id}; room confirmation requires manual reconciliation.`);
     return 'paid';
   }
   if (['expired', 'cancelled'].includes(link.status)) await sql('whatsapp_payments').where({ id: payment.id }).update({ status: link.status });
@@ -449,7 +391,6 @@ function startPaymentPoller(sql, notify) {
   setInterval(async () => {
     if (!razorpayOn()) return;
     try {
-      await ensureTables(sql);
       const pending = await sql('whatsapp_payments').where({ status: 'created' }).whereRaw('created_at > NOW() - INTERVAL 3 DAY').limit(30);
       for (const p of pending) await settlePayment(sql, notify, p).catch((e) => console.error('Payment check failed:', e.message));
     } catch (e) { console.error('Payment poller error:', e.message); }
@@ -458,7 +399,6 @@ function startPaymentPoller(sql, notify) {
 // ---- Partner confirmation -> "CONFIRM NOW" -> payment ----
 // requestPayment records the amount the partner wants collected; the Razorpay link is created only when the guest replies CONFIRM NOW.
 async function requestPayment(sql, bookingId, amount) {
-  await ensureTables(sql);
   const open = await sql('whatsapp_payments').where({ booking_id: bookingId }).whereIn('status', ['requested', 'created']).first();
   if (open?.status === 'created') return; // a live link already exists
   if (open) await sql('whatsapp_payments').where({ id: open.id }).update({ amount });
@@ -467,7 +407,6 @@ async function requestPayment(sql, bookingId, amount) {
 // Text appended to the "booking confirmed" message. Falls back to the default advance when the partner gave no amount.
 async function payInvite(sql, b) {
   if (!razorpayOn()) return ' We look forward to hosting you.';
-  await ensureTables(sql);
   if (await sql('whatsapp_payments').where({ booking_id: b.id, status: 'paid' }).first()) return ' We look forward to hosting you.';
   if (!(await sql('whatsapp_payments').where({ booking_id: b.id }).whereIn('status', ['requested', 'created']).first())) {
     if (!(b.amount > 0)) return ' We look forward to hosting you.';
@@ -491,7 +430,7 @@ async function paymentReply(sql, notify, phone) {
   }
   if (row.status === 'created' && razorpayOn()) await settlePayment(sql, notify, row).catch(() => {});
   const fresh = await sql('whatsapp_payments').where({ id: row.id }).first();
-  if (fresh.status === 'paid') return `✅ Payment of ${inr(fresh.amount)} received for booking #${fresh.booking_id}. Your booking is confirmed.`;
+  if (fresh.status === 'paid') return `Payment of ${inr(fresh.amount)} received for booking #${fresh.booking_id}. Check STATUS for the property's current booking confirmation.`;
   if (fresh.status === 'created') return `Your payment of ${inr(fresh.amount)} for booking #${fresh.booking_id} is pending:\n${fresh.short_url}\nPay with UPI, card or netbanking. You will get a confirmation here automatically.`;
   return `That payment link has ${fresh.status}. Reply BOOK to start again.`;
 }
@@ -630,7 +569,7 @@ export async function availableRooms(sql, resortId, checkIn, checkOut, guests) {
   for (const room of all) {
     if (room.capacity && room.capacity < guests) continue;
     const inv = new Map((await sql('room_inventory').where({ room_id: room.id }).whereIn('stay_date', nights).select(sql.raw("DATE_FORMAT(stay_date, '%Y-%m-%d') AS d"), 'available_units', 'stop_sell')).map((r) => [r.d, r]));
-    const booked = await sql('partner_bookings').where({ room_id: room.id }).whereNotIn('status', ['CANCELLED', 'CHECKED_OUT']).where('check_in', '<', checkOut).where('check_out', '>', checkIn).select(sql.raw("DATE_FORMAT(check_in, '%Y-%m-%d') AS i"), sql.raw("DATE_FORMAT(check_out, '%Y-%m-%d') AS o"));
+    const booked = await sql('partner_bookings').where({ room_id: room.id }).whereIn('status', ['CONFIRMED','CHECKED_IN']).where('inventory_held',false).where('check_in', '<', checkOut).where('check_out', '>', checkIn).select(sql.raw("DATE_FORMAT(check_in, '%Y-%m-%d') AS i"), sql.raw("DATE_FORMAT(check_out, '%Y-%m-%d') AS o"));
     const free = nights.every((n) => {
       const row = inv.get(n);
       const units = row ? (row.stop_sell ? 0 : row.available_units) : room.total_units;
@@ -699,7 +638,6 @@ export function createWhatsappWebhookRouter({ sql, notify }) {
     res.status(200).json({ ok: true }); // acknowledge fast so OpenWA does not retry while we work
 
     try {
-      await ensureTables(sql);
       const envelope = req.body?.payload ?? req.body ?? {}; // payload may be wrapped or flat depending on OpenWA version
       const event = envelope.event || req.get('X-OpenWA-Event');
       const data = envelope.data || {};
@@ -759,10 +697,9 @@ export function createWhatsappWebhookRouter({ sql, notify }) {
 // Access control is done by the shared /api/admin gate in app.js (permissionFor.whatsapp).
 export function createWhatsappAdminRouter({ sql, db, audit }) {
   const router = Router();
-  const wrap = (fn) => (req, res, next) => ensureTables(sql).then(() => fn(req, res)).catch(next);
 
   // Is OpenWA configured, and is the WhatsApp session connected?
-  router.get('/status', wrap(async (req, res) => {
+  router.get('/status', async (req, res) => {
     const c = cfg();
     const configured = Boolean(c.apiKey && c.sessionId);
     let session = null;
@@ -772,14 +709,14 @@ export function createWhatsappAdminRouter({ sql, db, audit }) {
     }
     const [{ n: contacts }] = await sql('whatsapp_contacts').where({ opted_in: true }).count({ n: '*' });
     res.json({ configured, autoReply: c.autoReply, session, optedInContacts: Number(contacts) });
-  }));
+  });
 
-  router.get('/contacts', wrap(async (req, res) => {
+  router.get('/contacts', async (req, res) => {
     res.json({ contacts: await sql('whatsapp_contacts').orderBy('updated_at', 'desc').limit(500) });
-  }));
+  });
 
   // Add / update contacts. Only add people who agreed to receive WhatsApp messages.
-  router.post('/contacts', wrap(async (req, res) => {
+  router.post('/contacts', async (req, res) => {
     const input = z.object({ contacts: z.array(z.object({ phone: z.string().min(5).max(30), name: z.string().max(120).optional() })).min(1).max(500), optedIn: z.boolean().default(true) }).parse(req.body);
     let added = 0; const invalid = [];
     for (const item of input.contacts) {
@@ -789,14 +726,14 @@ export function createWhatsappAdminRouter({ sql, db, audit }) {
       added++;
     }
     res.json({ added, invalid });
-  }));
+  });
 
-  router.get('/messages', wrap(async (req, res) => {
+  router.get('/messages', async (req, res) => {
     res.json({ messages: await sql('whatsapp_messages').orderBy('id', 'desc').limit(200) });
-  }));
+  });
 
   // Every booking made through WhatsApp (guest_contact is the guest's WhatsApp number), with property and room.
-  router.get('/bookings', wrap(async (req, res) => {
+  router.get('/bookings', async (req, res) => {
     const rows = await sql('partner_bookings as b').leftJoin('resorts as r', 'r.id', 'b.resort_id').leftJoin('partner_rooms as pr', 'pr.id', 'b.room_id')
       .whereRaw("b.guest_contact REGEXP '^[0-9]{10,15}(@lid)?$'")
       .orderBy('b.id', 'desc').limit(200)
@@ -804,30 +741,30 @@ export function createWhatsappAdminRouter({ sql, db, audit }) {
         sql.raw("DATE_FORMAT(b.check_in, '%Y-%m-%d') AS checkIn"), sql.raw("DATE_FORMAT(b.check_out, '%Y-%m-%d') AS checkOut"), 'b.created_at as createdAt');
     const pay = await paymentMap(sql, rows.map((r) => r.id));
     res.json({ rows: rows.map((r) => ({ ...r, paymentStatus: pay.get(r.id)?.status ?? null })) });
-  }));
+  });
 
   // Partner staff numbers per property: they get booking/enquiry alerts and can reply CONFIRM/CANCEL.
-  router.get('/partners', wrap(async (req, res) => {
+  router.get('/partners', async (req, res) => {
     const rows = await sql('whatsapp_partner_numbers as p').leftJoin('resorts as r', 'r.id', 'p.resort_id').select('p.id', 'p.resort_id', 'p.phone', 'p.name', 'r.name as resortName').orderBy('p.id', 'desc');
     const resorts = await sql('resorts').select('id', 'name').orderBy('name');
     res.json({ rows, resorts });
-  }));
-  router.post('/partners', wrap(async (req, res) => {
+  });
+  router.post('/partners', async (req, res) => {
     const d = z.object({ resortId: z.number().int().positive(), phone: z.string().min(5).max(30), name: z.string().max(120).optional() }).parse(req.body);
     const chatId = toChatId(d.phone, cfg().countryCode);
     if (!chatId) throw fail(400, 'Enter a valid phone number.');
     if (!(await sql('resorts').where({ id: d.resortId }).first())) throw fail(400, 'Choose a valid property.');
     await sql('whatsapp_partner_numbers').insert({ resort_id: d.resortId, phone: phoneOf(chatId), name: d.name || null }).onConflict(['resort_id', 'phone']).ignore();
     res.status(201).json({ ok: true });
-  }));
-  router.delete('/partners/:id', wrap(async (req, res) => {
+  });
+  router.delete('/partners/:id', async (req, res) => {
     await sql('whatsapp_partner_numbers').where({ id: Number(req.params.id) }).delete();
     res.json({ ok: true });
-  }));
+  });
 
   // Send one message to many people, paced by OpenWA's own queue (async batch, max 100 per request).
   // `recipients` omitted => every opted-in contact. `{{name}}` in the text is personalised per contact.
-  router.post('/bulk', wrap(async (req, res) => {
+  router.post('/bulk', async (req, res) => {
     const input = z.object({
       text: z.string().min(1).max(1500),
       recipients: z.array(z.string()).max(1000).optional(),
@@ -863,12 +800,12 @@ export function createWhatsappAdminRouter({ sql, db, audit }) {
     await sql('whatsapp_messages').insert(targets.map((t) => ({ phone: t.phone, direction: 'out', kind: 'bulk', body: input.text.slice(0, 2000), status: 'queued' })));
     await audit?.(db, req.user, 'whatsapp.bulk', batchIds[0] || null);
     res.status(202).json({ queued: targets.length, batchIds });
-  }));
+  });
 
   // Progress of a batch started by /bulk.
-  router.get('/bulk/:batchId', wrap(async (req, res) => {
+  router.get('/bulk/:batchId', async (req, res) => {
     res.json(await openwa(`/sessions/${cfg().sessionId}/messages/batch/${encodeURIComponent(req.params.batchId)}`));
-  }));
+  });
 
   return router;
 }

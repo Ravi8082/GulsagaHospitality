@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { Download, Search } from "lucide-react";
-import { apiRequest } from "@/lib/experience-api";
+import { apiRequest, mediaSrc } from "@/lib/experience-api";
 
 const inr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
 const day = (v: string) =>
@@ -1160,7 +1160,7 @@ export function MediaAdmin() {
       <div className="aop-media">
         {rows.map((m) => (
           <article key={m.id}>
-            {m.type === "video" ? <video src={m.url} controls preload="metadata" /> : <img src={m.url} alt={m.caption || m.title} loading="lazy" />}
+            {m.type === "video" ? <video src={mediaSrc(m.url)} controls preload="metadata" /> : <img src={mediaSrc(m.url)} alt={m.caption || m.title} loading="lazy" />}
             <div>
               <strong>{m.title}</strong>
               <small>

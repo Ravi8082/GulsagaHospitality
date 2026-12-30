@@ -97,7 +97,7 @@ function experienceDTO(row, { includeStory = true } = {}) {
     url: `${config.API_PUBLIC_URL}/api/community/experiences/media/${item.uploadedFileId}`,
     mime: item.uploadedFile?.mime ?? null,
     thumbnailUrl: item.thumbnailStorageKey
-      ? `${config.API_PUBLIC_URL}/api/public/experience-media/${item.uploadedFileId}?thumbnail=1`
+      ? `${config.API_PUBLIC_URL}/api/community/experiences/media/${item.uploadedFileId}?thumbnail=1`
       : null,
   }));
   return {
@@ -495,14 +495,19 @@ export function createExperienceRouter({ db, sql, audit, saveFile, readFile, rem
         },
       });
       if (!media) throw fail(404, "Experience media not found.");
-      const ownerCanView = media.experience.userId === req.session.communityUserId;
+      const claims = verifyToken(bearerToken(req), "member");
+      const ownerCanView = media.experience.userId === (claims?.sub ?? req.session.communityUserId);
       if (media.experience.status !== "APPROVED" && !ownerCanView) {
         throw fail(404, "Experience media not found.");
       }
+      const thumbnail = req.query.thumbnail === "1";
+      if (thumbnail && !media.thumbnailStorageKey) throw fail(404, "Thumbnail not found.");
+      const file = thumbnail ? { ...media.uploadedFile, storageKey: media.thumbnailStorageKey } : media.uploadedFile;
+      const bytes = await readFile(file);
       res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
-      res.setHeader("Content-Type", media.uploadedFile.mime);
+      res.setHeader("Content-Type", thumbnail ? "image/webp" : file.mime);
       res.setHeader("Content-Disposition", "inline");
-      res.send(await readFile(media.uploadedFile));
+      res.send(bytes);
     } catch (error) {
       next(error);
     }
@@ -1136,7 +1141,7 @@ export function createExperienceAdminRouter({ db, sql, audit, readFile }) {
         ...destinations.find((row) => row.id === item.destinationId),
         experiences: item._count.id,
       })),
-      monthlySubmissions: monthly,
+      monthlySubmissions: monthly.map(row => ({ ...row, submissions: Number(row.submissions) })),
     });
   });
 

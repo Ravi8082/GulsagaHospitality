@@ -133,9 +133,38 @@ export function HomePageEditor() {
         />
       </EditorSection>
 
-      <EditorSection title="Hero section">
+      <EditorSection title="Hero section (hotel home & membership)">
         <TextField
-          label="Small heading"
+          label="Hotel home eyebrow"
+          value={draft.hero.hotelEyebrow ?? initialHomeContent.hero.hotelEyebrow ?? ""}
+          onChange={(value) =>
+            update((current) => ({ ...current, hero: { ...current.hero, hotelEyebrow: value } }))
+          }
+        />
+        <TextField
+          label="Hotel home headline"
+          value={draft.hero.hotelTitle ?? initialHomeContent.hero.hotelTitle ?? ""}
+          onChange={(value) =>
+            update((current) => ({ ...current, hero: { ...current.hero, hotelTitle: value } }))
+          }
+        />
+        <TextField
+          label="Hotel home supporting copy"
+          value={draft.hero.hotelDescription ?? initialHomeContent.hero.hotelDescription ?? ""}
+          onChange={(value) =>
+            update((current) => ({ ...current, hero: { ...current.hero, hotelDescription: value } }))
+          }
+          multiline
+        />
+        <TextField
+          label="Hotel search button label"
+          value={draft.hero.hotelPrimaryLabel ?? initialHomeContent.hero.hotelPrimaryLabel ?? ""}
+          onChange={(value) =>
+            update((current) => ({ ...current, hero: { ...current.hero, hotelPrimaryLabel: value } }))
+          }
+        />
+        <TextField
+          label="Legacy / membership eyebrow"
           value={draft.hero.eyebrow}
           onChange={(value) =>
             update((current) => ({ ...current, hero: { ...current.hero, eyebrow: value } }))
@@ -399,7 +428,7 @@ export function HomePageEditor() {
                 partners: [
                   ...current.network.partners,
                   {
-                    id: `partner-${Date.now()}`,
+                    id: `custom-${Date.now()}`,
                     name: "New hospitality partner",
                     logo: fallbackLogo,
                   },

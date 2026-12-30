@@ -1,0 +1,99 @@
+generator client {
+ provider = "prisma-client-js"
+ output = "../.generated/travel-sqlite"
+}
+datasource db {
+ provider = "sqlite"
+ url = env("TRAVEL_TEST_DB_URL")
+}
+model CommunityUser {
+ id String @id @default(uuid())
+ enabled Boolean @default(true)
+ travelQuotes TravelQuote[]
+}
+model TravelAgent {
+ id String @id @default(uuid())
+ email String @unique
+ passwordHash String
+ name String
+ region String
+ city String
+ specialty String
+ languages Json
+ services Json
+ status String @default("PENDING")
+ reviewNote String?
+ sessionVersion Int @default(0)
+ createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+ offers TravelOffer[]
+ quotes TravelQuote[]
+ @@index([status,region])
+}
+model TravelOffer {
+ id String @id @default(uuid())
+ agentId String
+ agent TravelAgent @relation(fields:[agentId], references:[id], onDelete:Restrict)
+ name String
+ region String
+ cities Json
+ hotelName String
+ nights Int
+ pricePaise Int
+ theme String
+ meal String
+ transfer String
+ sightseeing Json
+ facilities Json
+ itinerary Json
+ exclusions Json
+ validFrom DateTime
+ validTo DateTime
+ status String @default("DRAFT")
+ reviewNote String?
+ revision Int @default(0)
+ createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+ quotes TravelQuote[]
+ @@index([agentId,status])
+ @@index([status,region,validTo])
+}
+model TravelQuote {
+ id String @id @default(uuid())
+ memberId String
+ member CommunityUser @relation(fields:[memberId], references:[id], onDelete:Restrict)
+ agentId String
+ agent TravelAgent @relation(fields:[agentId], references:[id], onDelete:Restrict)
+ offerId String
+ offer TravelOffer @relation(fields:[offerId], references:[id], onDelete:Restrict)
+ requestKey String
+ offerTitle String
+ agentName String
+ requestedDate DateTime
+ guests Int
+ rooms Int
+ baseEstimatePaise Int
+ note String?
+ status String @default("REQUESTED")
+ quoteAmountPaise Int?
+ quoteNote String?
+ quoteValidTo DateTime?
+ createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+ @@unique([memberId,requestKey])
+ @@index([memberId,createdAt])
+ @@index([agentId,status])
+}
+model TravelAudit {
+ id String @id @default(uuid())
+ actorType String
+ actorId String
+ action String
+ resourceId String
+ fromStatus String?
+ toStatus String?
+ reason String?
+ createdAt DateTime @default(now())
+ @@index([resourceId,createdAt])
+ @@index([actorType,actorId,createdAt])
+}

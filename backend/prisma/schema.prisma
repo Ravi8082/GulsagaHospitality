@@ -178,7 +178,7 @@ model JobApplication {
  resumeId String @unique @db.VarChar(36)
  resume UploadedFile @relation("Resume",fields:[resumeId],references:[id])
  photoId String? @db.VarChar(36)
- photo UploadedFile? @relation("Photo",fields:[photoId],references:[id])
+ photo UploadedFile? @relation("Photo",fields:[photoId],references:[id],onDelete:Restrict)
  employee Employee?
  consent Boolean
  status String @default("SUBMITTED") @db.VarChar(30)
@@ -342,6 +342,7 @@ model CommunityUser {
  reports ExperienceReport[]
  notifications ExperienceNotification[]
  membershipApplication MembershipApplication?
+ travelQuotes TravelQuote[]
  @@index([memberVerified, enabled])
 }
 
@@ -554,4 +555,94 @@ model MembershipCoupon {
   active Boolean @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+
+// Travel-agent marketplace. Separate agent identity preserves existing hotel partner,
+// member, admin and employee security boundaries. No payment is implied by a quote.
+model TravelAgent {
+ id String @id @default(uuid()) @db.VarChar(36)
+ email String @unique @db.VarChar(255)
+ passwordHash String @db.VarChar(255)
+ name String @db.VarChar(120)
+ region String @db.VarChar(100)
+ city String @db.VarChar(100)
+ specialty String @db.VarChar(180)
+ languages Json
+ services Json
+ status String @default("PENDING") @db.VarChar(20)
+ reviewNote String? @db.VarChar(500)
+ sessionVersion Int @default(0)
+ createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+ offers TravelOffer[]
+ quotes TravelQuote[]
+ @@index([status,region])
+}
+model TravelOffer {
+ id String @id @default(uuid()) @db.VarChar(36)
+ agentId String @db.VarChar(36)
+ agent TravelAgent @relation(fields:[agentId], references:[id], onDelete:Restrict)
+ name String @db.VarChar(180)
+ region String @db.VarChar(100)
+ cities Json
+ hotelName String @db.VarChar(180)
+ nights Int
+ pricePaise Int
+ theme String @db.VarChar(100)
+ meal String @db.VarChar(180)
+ transfer String @db.VarChar(180)
+ sightseeing Json
+ facilities Json
+ itinerary Json
+ exclusions Json
+ validFrom DateTime @db.Date
+ validTo DateTime @db.Date
+ status String @default("DRAFT") @db.VarChar(20)
+ reviewNote String? @db.VarChar(500)
+ revision Int @default(0)
+ createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+ quotes TravelQuote[]
+ @@index([agentId,status])
+ @@index([status,region,validTo])
+}
+model TravelQuote {
+ id String @id @default(uuid()) @db.VarChar(36)
+ memberId String @db.VarChar(36)
+ member CommunityUser @relation(fields:[memberId], references:[id], onDelete:Restrict)
+ agentId String @db.VarChar(36)
+ agent TravelAgent @relation(fields:[agentId], references:[id], onDelete:Restrict)
+ offerId String @db.VarChar(36)
+ offer TravelOffer @relation(fields:[offerId], references:[id], onDelete:Restrict)
+ requestKey String @db.VarChar(36)
+ offerTitle String @db.VarChar(180)
+ agentName String @db.VarChar(120)
+ requestedDate DateTime @db.Date
+ guests Int
+ rooms Int
+ baseEstimatePaise Int
+ note String? @db.VarChar(500)
+ status String @default("REQUESTED") @db.VarChar(20)
+ quoteAmountPaise Int?
+ quoteNote String? @db.VarChar(1000)
+ quoteValidTo DateTime? @db.Date
+ createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+ @@unique([memberId,requestKey])
+ @@index([memberId,createdAt])
+ @@index([agentId,status])
+}
+model TravelAudit {
+ id String @id @default(uuid()) @db.VarChar(36)
+ actorType String @db.VarChar(20)
+ actorId String @db.VarChar(36)
+ action String @db.VarChar(60)
+ resourceId String @db.VarChar(36)
+ fromStatus String? @db.VarChar(20)
+ toStatus String? @db.VarChar(20)
+ reason String? @db.VarChar(500)
+ createdAt DateTime @default(now())
+ @@index([resourceId,createdAt])
+ @@index([actorType,actorId,createdAt])
 }

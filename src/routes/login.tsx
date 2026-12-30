@@ -11,23 +11,34 @@ type LoginSearch = { redirect?: string };
 
 export const Route = createFileRoute("/login")({
   validateSearch: (search: Record<string, unknown>): LoginSearch =>
-    typeof search["redirect"] === "string" ? { redirect: search["redirect"] } : {},
-  head: () => pageHead("Sign in", "Sign in to your Gulsaga account."),
+    typeof search["redirect"] === "string"
+      ? { redirect: search["redirect"] }
+      : {},
+  head: () =>
+    pageHead("Sign in", "Sign in to your Gulsaga account.", {
+      robots: "noindex, nofollow",
+    }),
   component: LoginPage,
 });
 
 const defaults: Record<AuthRole, string> = {
   admin: "/admin",
   partner: "/partner",
-  member: "/experiences/dashboard",
+  member: "/dashboard",
 };
 
 const roleOfPath = (path: string): AuthRole =>
-  path.startsWith("/admin") ? "admin" : path.startsWith("/partner") ? "partner" : "member";
+  path.startsWith("/admin")
+    ? "admin"
+    : path.startsWith("/partner")
+      ? "partner"
+      : "member";
 
 // Only same-site paths that belong to the signed-in role are accepted, so a login link cannot send people elsewhere.
 function safeRedirect(value: string | undefined, role: AuthRole) {
-  return value && /^\/(?![/\\])/.test(value) && roleOfPath(value) === role ? value : defaults[role];
+  return value && /^\/(?![/\\])/.test(value) && roleOfPath(value) === role
+    ? value
+    : defaults[role];
 }
 
 function LoginPage() {
@@ -38,7 +49,9 @@ function LoginPage() {
   const [visible, setVisible] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [mode, setMode] = useState<"password" | "forgot" | "member">("password");
+  const [mode, setMode] = useState<"password" | "forgot" | "member">(
+    "password",
+  );
   const [notice, setNotice] = useState("");
 
   const forgot = async (event: FormEvent) => {
@@ -46,13 +59,20 @@ function LoginPage() {
     setBusy(true);
     setError("");
     try {
-      const { data } = await apiRequest<{ message: string }>("auth/admin/forgot-password", {
-        method: "POST",
-        body: JSON.stringify({ email }),
-      });
+      const { data } = await apiRequest<{ message: string }>(
+        "auth/admin/forgot-password",
+        {
+          method: "POST",
+          body: JSON.stringify({ email }),
+        },
+      );
       setNotice(data.message);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Could not send reset instructions.");
+      setError(
+        reason instanceof Error
+          ? reason.message
+          : "Could not send reset instructions.",
+      );
     } finally {
       setBusy(false);
     }
@@ -122,7 +142,11 @@ function LoginPage() {
       </section>
 
       <section className="login-panel">
-        <Link to="/" className="login-logo" aria-label="Gulsaga Hospitality home">
+        <Link
+          to="/"
+          className="login-logo"
+          aria-label="Gulsaga Hospitality home"
+        >
           {content.brand.logo ? (
             <img src={content.brand.logo.src} alt="Gulsaga Hospitality" />
           ) : (
@@ -175,10 +199,18 @@ function LoginPage() {
                 {busy ? "Signing in…" : "Login"} <ArrowRight size={18} />
               </button>
               <div className="login-links">
-                <button type="button" className="login-switch" onClick={() => goTo("forgot")}>
+                <button
+                  type="button"
+                  className="login-switch"
+                  onClick={() => goTo("forgot")}
+                >
                   Forgot your password?
                 </button>
-                <button type="button" className="login-switch" onClick={() => goTo("member")}>
+                <button
+                  type="button"
+                  className="login-switch"
+                  onClick={() => goTo("member")}
+                >
                   Member? Get a one-time code
                 </button>
               </div>
@@ -210,20 +242,33 @@ function LoginPage() {
                 {busy ? "Sending…" : "Send reset link"} <ArrowRight size={18} />
               </button>
               <p className="login-note">
-                Admin and partner accounts: enter your sign-in email and we will send a reset link.
-                Members who forgot their password can sign in with a one-time code.
+                Admin and partner accounts: enter your sign-in email and we will
+                send a reset link. Members who forgot their password can sign in
+                with a one-time code.
               </p>
-              <button type="button" className="login-switch" onClick={() => goTo("password")}>
+              <button
+                type="button"
+                className="login-switch"
+                onClick={() => goTo("password")}
+              >
                 Back to sign in
               </button>
             </form>
           ) : (
             <div className="login-member">
               <ExperienceSignIn
-                onVerified={() => window.location.replace(safeRedirect(search.redirect, "member"))}
+                onVerified={() =>
+                  window.location.replace(
+                    safeRedirect(search.redirect, "member"),
+                  )
+                }
                 compact
               />
-              <button type="button" className="login-switch" onClick={() => goTo("password")}>
+              <button
+                type="button"
+                className="login-switch"
+                onClick={() => goTo("password")}
+              >
                 Back to sign in
               </button>
             </div>

@@ -90,7 +90,7 @@ function Destinations() {
                   href="/hotels"
                   aria-label={`${destinationPageContent.secondaryLabel}: explore our resort experiences`}
                 >
-                  <span aria-hidden="true">â–¶</span>
+                  <span aria-hidden="true">▶</span>
                   {destinationPageContent.secondaryLabel}
                 </a>
               </div>

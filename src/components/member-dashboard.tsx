@@ -22,6 +22,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { apiRequest, type Experience } from "@/lib/experience-api";
 import { clearToken } from "@/lib/auth-token";
 import { hotels } from "@/lib/hotel-data";
+import { hotelMarketDefaults } from "@/lib/travel-marketplace";
 import { useHomeContent } from "@/lib/home-content";
 import { formatInr } from "@/lib/membership-data";
 import {
@@ -159,7 +160,7 @@ const notLinked =
   "Your membership agreement has not been linked to this account yet. Gulsaga will activate it after the signed agreement is verified.";
 
 export function MemberDashboard() {
-  const { membershipPageContent: plan } = useHomeContent();
+  const { membershipPageContent: plan, membershipPlans } = useHomeContent();
   const [module, setModule] = useState("Dashboard");
   const [member, setMember] = useState<Member | null>(null);
   const [experiences, setExperiences] = useState<Experience[]>([]);
@@ -171,16 +172,23 @@ export function MemberDashboard() {
     .filter((b) => bookingGroup(b) === "Upcoming")
     .sort((a, b) => a.checkIn.localeCompare(b.checkIn))[0];
 
-  useEffect(() => {
+  const loadMemberData = () => {
+    setError("");
     void apiRequest<{ membership: MembershipInfo | null }>("community/experiences/membership/me")
       .then(({ data }) => setMembership(data.membership))
-      .catch(() => setMembership(null));
+      .catch((reason) => {
+        setError((prev) => prev || (reason instanceof Error ? reason.message : "Could not load membership details."));
+      });
     void apiRequest<{ user: Member }>("community/experiences/auth/otp/me")
       .then(({ data }) => setMember(data.user))
-      .catch((reason) => setError(reason instanceof Error ? reason.message : "Could not load."));
+      .catch((reason) => setError(reason instanceof Error ? reason.message : "Could not load account details."));
     void apiRequest<Experience[]>("community/experiences/mine")
       .then(({ data }) => setExperiences(data))
-      .catch(() => setExperiences([]));
+      .catch(() => undefined);
+  };
+
+  useEffect(() => {
+    loadMemberData();
   }, []);
 
   const signOut = async () => {
@@ -195,31 +203,36 @@ export function MemberDashboard() {
   const saved = hotels.filter((hotel) => wishlist.ids.includes(hotel.id));
   const approved = experiences.filter((item) => item.status === "APPROVED").length;
 
-  const active = membership?.status === "ACTIVE" && membership.memberCode;
+  const active = Boolean(membership?.status === "ACTIVE" && membership.memberCode);
   const planLabel = membership ? membership.plan.charAt(0).toUpperCase() + membership.plan.slice(1) : "";
+  const matchedTier = membership
+    ? membershipPlans.find((t) => t.id.toLowerCase() === membership.plan.toLowerCase())
+    : undefined;
+  const agreementLinked = Boolean(extras.backs && extras.backs.rows.length > 0);
+  const validTillLabel = membership?.validTill
+    ? new Date(membership.validTill).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })
+    : active
+      ? "Confirm on agreement"
+      : pending;
 
   const stats = [
     {
       icon: Crown,
       label: "My Membership",
-      value: active ? `${planLabel} · Active` : membership ? "In progress" : "Not activated",
+      value: active ? `${planLabel} · Active` : membership ? `${planLabel} · ${membership.status === "APPROVED" ? "Pending payment" : membership.status === "REJECTED" ? "Not approved" : "Under review"}` : "Not activated",
     },
     {
       icon: CalendarDays,
       label: "Valid till",
-      value: membership?.validTill
-        ? new Date(membership.validTill).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })
-        : active
-          ? "No expiry"
-          : pending,
+      value: validTillLabel,
     },
     {
       icon: ShieldCheck,
-      label: "Membership benefit",
-      value: "50% Back",
-      note: "Per signed agreement",
+      label: "Agreement",
+      value: agreementLinked ? "Linked" : "Not linked yet",
+      note: agreementLinked ? "Signed terms on file" : "Confirm with team",
     },
-    { icon: Coins, label: "Reward balance", value: pending, note: "Not linked yet" },
+    { icon: Coins, label: "Credits ledger", value: extras.backs && extras.backs.rows.length ? formatInr(extras.backs.pending) : pending, note: agreementLinked ? "Recorded balance" : "Not linked yet" },
     { icon: Gift, label: "Available offers", value: extras.offers.length ? String(extras.offers.length) : pending, note: extras.offers.length ? "Tap to view" : "None published" },
   ];
 
@@ -238,7 +251,7 @@ export function MemberDashboard() {
             : "Membership not started"}
       </span>
       <span className="md-card-meta">Member ID: {membership?.memberCode ?? pending}</span>
-      {active ? (
+      {active && membership?.memberCode ? (
         <span className="md-card-qr">
           <QRCodeSVG value={`GULSAGA-MEMBER:${membership.memberCode}`} size={64} />
         </span>
@@ -316,14 +329,18 @@ export function MemberDashboard() {
 
   const tracker = (
     <section className="md-panel" aria-labelledby="md-tracker">
-      <h2 id="md-tracker">50% Back Tracker</h2>
+      <h2 id="md-tracker">Agreement &amp; Credits Ledger</h2>
       <dl className="md-kv">
+        <div>
+          <dt>Agreement linkage</dt>
+          <dd>{agreementLinked ? "Linked to signed agreement" : "Not linked yet"}</dd>
+        </div>
         <div>
           <dt>Eligible booking amount</dt>
           <dd>{extras.backs && extras.backs.rows.length ? formatInr(extras.backs.eligible) : pending}</dd>
         </div>
         <div>
-          <dt>Applicable 50% benefit</dt>
+          <dt>Applicable credit / benefit</dt>
           <dd>{extras.backs && extras.backs.rows.length ? formatInr(extras.backs.benefit) : pending}</dd>
         </div>
         <div>
@@ -335,24 +352,32 @@ export function MemberDashboard() {
           <dd>{extras.backs && extras.backs.rows.length ? formatInr(extras.backs.pending) : pending}</dd>
         </div>
       </dl>
-      <p className="md-note">{plan.refundDisclaimer}</p>
       <p className="md-note">
-        Amounts appear here only after Gulsaga links your signed membership agreement. No figures
-        are estimated.
+        Refund, travel credit and cancellation rules depend solely on your signed membership
+        agreement. Amounts appear here only after Gulsaga links your agreement — no figures are
+        estimated or inferred.
       </p>
     </section>
   );
 
+  const tierFeatures = matchedTier?.features?.filter(Boolean) ?? [];
   const benefits = (
     <section className="md-panel md-dark" aria-labelledby="md-benefits">
       <h2 id="md-benefits">
-        <Crown size={18} /> Your benefits at a glance
+        <Crown size={18} /> {active ? `${planLabel} plan inclusions` : "Plan inclusions"}
       </h2>
-      <ul className="md-checks">
-        {plan.planInclusions.map((item) => (
-          <li key={item}>{item}</li>
-        ))}
-      </ul>
+      {tierFeatures.length > 0 ? (
+        <ul className="md-checks">
+          {tierFeatures.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ul>
+      ) : (
+        <p className="md-note" style={{ color: "rgba(252,248,241,0.85)" }}>
+          Confirm your specific tier inclusions, validity and terms from your signed membership
+          agreement or contact our team.
+        </p>
+      )}
     </section>
   );
 
@@ -408,33 +433,10 @@ export function MemberDashboard() {
             </div>
           ))}
         </div>
-        <div className="md-grid">
-          <section className="md-panel">
-            <h2>My Membership</h2>
-            {card}
-            <button type="button" className="md-link" onClick={() => setModule("My Membership")}>
-              View all benefits <ArrowRight size={13} />
-            </button>
-          </section>
-          <section className="md-panel">
-            <h2>Upcoming booking</h2>
-            {nextBooking ? (
-              <ul className="mx-list">
-                <BookingCard booking={nextBooking} />
-              </ul>
-            ) : (
-              <Empty title="No bookings yet">
-                Reservations made through Gulsaga will appear here.
-              </Empty>
-            )}
-          </section>
-          {benefits}
-          {tracker}
-        </div>
         <section className="md-panel">
           <h2>Quick actions</h2>
           <div className="md-actions">
-            <Link to="/resorts">Book a stay</Link>
+            <Link to="/compare" search={hotelMarketDefaults}>Find a stay</Link>
             <Link to="/destinations">Explore destinations</Link>
             <Link to="/experiences/share" search={{ edit: undefined }}>
               Share an experience
@@ -448,6 +450,29 @@ export function MemberDashboard() {
             <Link to="/support">Get support</Link>
           </div>
         </section>
+        <div className="md-grid">
+          <section className="md-panel">
+            <h2>Upcoming booking</h2>
+            {nextBooking ? (
+              <ul className="mx-list">
+                <BookingCard booking={nextBooking} />
+              </ul>
+            ) : (
+              <Empty title="No bookings yet">
+                Reservations made through Gulsaga will appear here.
+              </Empty>
+            )}
+          </section>
+          <section className="md-panel">
+            <h2>My Membership</h2>
+            {card}
+            <button type="button" className="md-link" onClick={() => setModule("My Membership")}>
+              View plan &amp; agreement status <ArrowRight size={13} />
+            </button>
+          </section>
+          {benefits}
+          {tracker}
+        </div>
         <section className="md-panel">
           <h2>Recommended stays</h2>
           {stays}
@@ -462,42 +487,71 @@ export function MemberDashboard() {
             {card}
             <div className="md-qr">
               <QrCode size={44} />
-              <p>Your QR pass is issued once your membership is activated.</p>
+              <p>
+                {active
+                  ? "Your QR pass is active for your verified member ID. Present it only with photo ID."
+                  : "QR pass unavailable until your membership is approved, paid and activated."}
+              </p>
             </div>
           </section>
           <section className="md-panel">
-            <h2>Plan & validity</h2>
+            <h2>Account, plan &amp; agreement status</h2>
             <dl className="md-kv">
               <div>
-                <dt>Plan</dt>
-                <dd>{plan.cardTier}</dd>
+                <dt>Email verification</dt>
+                <dd>{member?.memberVerified ? "Verified" : "Unverified"}</dd>
+              </div>
+              <div>
+                <dt>Application status</dt>
+                <dd>{membership ? membership.status : "Not started"}</dd>
+              </div>
+              <div>
+                <dt>Plan tier</dt>
+                <dd>{membership ? planLabel : "None selected"}</dd>
               </div>
               <div>
                 <dt>Plan term</dt>
-                <dd>{plan.years} years</dd>
+                <dd>{membership ? `${membership.years} years` : pending}</dd>
               </div>
               <div>
-                <dt>Start date</dt>
-                <dd>{pending}</dd>
+                <dt>Valid till</dt>
+                <dd>{validTillLabel}</dd>
               </div>
               <div>
-                <dt>Expiry date</dt>
-                <dd>{pending}</dd>
-              </div>
-              <div>
-                <dt>Plan price</dt>
+                <dt>{agreementLinked ? "Contracted fee" : membership?.finalAmount != null ? "Submitted application fee" : "Plan fee estimate"}</dt>
                 <dd>
-                  {plan.price} {plan.taxNote}
+                  {membership?.finalAmount != null
+                    ? agreementLinked
+                      ? `${formatInr(membership.finalAmount)} (per linked agreement)`
+                      : `${formatInr(membership.finalAmount)} (agreement not linked yet · confirm taxes)`
+                    : membership?.listAmount != null
+                      ? `${formatInr(membership.listAmount)} (indicative tier fee · agreement not linked)`
+                      : pending}
                 </dd>
               </div>
+              <div>
+                <dt>Agreement linkage</dt>
+                <dd>{agreementLinked ? "Linked" : "Not yet linked"}</dd>
+              </div>
+              <div>
+                <dt>QR pass eligibility</dt>
+                <dd>{active ? "Eligible (Active member)" : "Not eligible"}</dd>
+              </div>
             </dl>
-            <p className="md-note">{notLinked}</p>
+            <p className="md-note">
+              {agreementLinked
+                ? "Your linked agreement records appear in the ledger below."
+                : "No signed agreement is linked yet. Contact support if you need help linking an existing legacy contract."}
+            </p>
           </section>
         </div>
         {benefits}
         <section className="md-panel">
           <h2>Eligibility</h2>
-          <p>{plan.eligibility}</p>
+          <p>
+            Membership eligibility, occupancy rules and any promotional benefits depend solely on
+            your signed membership agreement. Contact our team to confirm details for your tier.
+          </p>
         </section>
         <div className="md-grid">
           <section className="md-panel">
@@ -513,7 +567,7 @@ export function MemberDashboard() {
         </div>
         {tracker}
         <section className="md-panel">
-          <h2>50% Back transaction history</h2>
+          <h2>Agreement &amp; credit transaction history</h2>
           {extras.backs?.rows.length ? (
             <ul className="md-list">
               {extras.backs.rows.map((r) => (
@@ -671,7 +725,14 @@ export function MemberDashboard() {
           <h1>{module === "Dashboard" ? "Member Dashboard" : module}</h1>
           <p>Your gateway to exclusive stays, experiences and curated hospitality.</p>
         </header>
-        {error ? <p role="alert">{error}</p> : null}
+        {error ? (
+          <div role="alert" className="md-panel" style={{ borderColor: "#c49b5b", display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: "0.75rem" }}>
+            <span>{error}</span>
+            <button type="button" className="md-link" onClick={loadMemberData}>
+              Retry
+            </button>
+          </div>
+        ) : null}
         {views[module]}
       </main>
     </div>

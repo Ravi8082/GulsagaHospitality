@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -118,8 +118,9 @@ const adminGroups = [
 export const Route = createFileRoute("/admin")({
   head: () =>
     pageHead(
-      "Admin dashboard preview",
-      "Preview Gulsaga Hospitality website content and hotel management.",
+      "Admin dashboard",
+      "Manage Gulsaga Hospitality website content, properties and memberships.",
+      { robots: "noindex, nofollow" },
     ),
   component: ProtectedAdmin,
 });
@@ -134,6 +135,8 @@ function ProtectedAdmin() {
 
 function Admin() {
   const [tab, setTab] = useState("Overview");
+  const [actor,setActor]=useState<{role:string;permissions:string[]}|null>(null);
+  useEffect(()=>{void apiRequest<{role:string;permissions:string[]}>("auth/admin/me").then(r=>setActor(r.data)).catch(()=>{})},[]);
   const [search, setSearch] = useState("");
   const { resorts, destinations, contentLoaded, saveStatus } = useHomeContent();
   const navigate = (section: string) => {
@@ -146,7 +149,7 @@ function Admin() {
       <aside className="admin-sidebar">
         <Brand />
         <span className="admin-sidebar-role">
-          <Crown size={15} /> Admin Panel
+          <Crown size={15} /> {actor?.role==="SUPER_ADMIN"?"Super Admin Panel":"Admin Panel"}
         </span>
         <nav className="admin-sidebar-nav" aria-label="Admin dashboard sections">
           {adminGroups.map((group) => (
@@ -213,11 +216,21 @@ function Admin() {
             resortCount={resorts.length}
             destinationCount={destinations.length}
             onNavigate={navigate}
+            role={actor?.role}
           />
         ) : tab === "Home page" ? (
           <HomePageEditor />
         ) : tab === "Membership" ? (
-          <MembershipAdminEditor />
+          <>
+            <LiveContentManager key="plans" collectionId="plans" />
+            <LiveContentManager key="plan_features" collectionId="plan_features" />
+            <LiveContentManager key="benefits" collectionId="benefits" />
+            <LiveContentManager key="steps" collectionId="steps" />
+            <LiveContentManager key="faqs" collectionId="faqs" />
+            <LiveContentManager key="stats" collectionId="stats" />
+            <LiveContentManager key="testimonials" collectionId="testimonials" />
+            <MembershipAdminEditor />
+          </>
         ) : tab === "Footer" ? (
           <FooterAdminEditor />
         ) : tab === "Page visibility" ? (
@@ -226,21 +239,25 @@ function Admin() {
           <LoginPageAdminEditor />
         ) : tab === "Contact page" ? (
           <>
-            <LiveContentManager collectionId="contact_channels" />
+            <LiveContentManager key="contact_channels" collectionId="contact_channels" />
             <ContactAdminEditor />
           </>
         ) : tab === "About Us" ? (
           <AboutAdminEditor />
         ) : tab === "Destinations" ? (
-          <DestinationAdminEditor />
+          <>
+            <LiveContentManager key="destinations" collectionId="destinations" />
+            <DestinationAdminEditor />
+          </>
         ) : tab === "Resorts & Properties" || tab === "Hotels & rooms" ? (
           <>
-            <LiveContentManager collectionId="resorts" />
+            <LiveContentManager key="resorts" collectionId="resorts" />
+            <LiveContentManager key="themes" collectionId="themes" />
             <ResortAdminEditor search={search} />
           </>
         ) : tab === "Experiences" ? (
           <>
-            <LiveContentManager collectionId="experience_catalog" />
+            <LiveContentManager key="experience_catalog" collectionId="experience_catalog" />
             <ExperienceAdminPanel />
           </>
         ) : tab === "Users & Members" ? (
@@ -255,7 +272,7 @@ function Admin() {
         ) : tab === "Our Network" ? (
           <>
             <NetworkPageAdminEditor />
-            <LiveContentManager collectionId="network_partners" />
+            <LiveContentManager key="network_partners" collectionId="network_partners" />
           </>
         ) : tab === "WhatsApp" ? (
           <WhatsAppAdmin />
@@ -269,7 +286,7 @@ function Admin() {
         ) : tab === "Change History" ? (
           <ChangeHistory />
         ) : tab === "Website Links" ? (
-          <LiveContentManager collectionId="site_links" />
+          <LiveContentManager key="site_links" collectionId="site_links" />
         ) : tab === "Enquiries (CRM)" ? (
           <EnquiriesAdmin />
         ) : tab === "Pages & Banners" ? (

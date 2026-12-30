@@ -37,8 +37,8 @@ const liveCollections: Record<string, LiveCollection> = {
       { key: "country", label: "Country" },
       { key: "property_type", label: "Property type" },
       { key: "description", label: "Description", kind: "textarea" },
-      { key: "logo_url", label: "Logo URL (https)" },
-      { key: "image_url", label: "Image URL (https)" },
+      { key: "logo_url", label: "Logo URL (https or /api/public/media/...)" },
+      { key: "image_url", label: "Image URL (https or /api/public/media/...)" },
       { key: "website", label: "Website link (https)" },
       { key: "lat", label: "Latitude", kind: "number" },
       { key: "lng", label: "Longitude", kind: "number" },
@@ -58,7 +58,7 @@ const liveCollections: Record<string, LiveCollection> = {
       { key: "category", label: "Category" },
       { key: "summary", label: "Summary" },
       { key: "description", label: "Description", kind: "textarea" },
-      { key: "image_url", label: "Image URL (https)" },
+      { key: "image_url", label: "Image URL (https or /api/public/media/...)" },
       { key: "link_url", label: "Link (https or /path)" },
       { key: "featured", label: "Featured", kind: "boolean" },
       { key: "published", label: "Published", kind: "boolean" },
@@ -76,7 +76,7 @@ const liveCollections: Record<string, LiveCollection> = {
       { key: "stars", label: "Stars (1-5)", kind: "number" },
       { key: "category", label: "Category" },
       { key: "description", label: "Description", kind: "textarea" },
-      { key: "image_url", label: "Image URL (https)" },
+      { key: "image_url", label: "Image URL (https or /api/public/media/...)" },
       { key: "website", label: "Website link (https)" },
       { key: "featured", label: "Featured", kind: "boolean" },
       orderField,
@@ -93,7 +93,7 @@ const liveCollections: Record<string, LiveCollection> = {
       { key: "theme", label: "Theme", required: true },
       { key: "tagline", label: "Tagline" },
       { key: "description", label: "Description", kind: "textarea" },
-      { key: "image_url", label: "Image URL (https)" },
+      { key: "image_url", label: "Image URL (https or /api/public/media/...)" },
       { key: "rating", label: "Rating (0-5)", kind: "number" },
       { key: "lat", label: "Latitude", kind: "number" },
       { key: "lng", label: "Longitude", kind: "number" },
@@ -135,6 +135,108 @@ const liveCollections: Record<string, LiveCollection> = {
       { key: "label", label: "Label", required: true },
       { key: "url", label: "Link (https, mailto:, tel: or /path)", required: true },
       { key: "published", label: "Published", kind: "boolean" },
+      orderField,
+    ],
+  },
+  plans: {
+    id: "plans",
+    title: "Membership plans",
+    nameKey: "name",
+    fields: [
+      { key: "code", label: "Plan code (e.g. premium, platinum)", required: true },
+      { key: "name", label: "Plan name", required: true },
+      { key: "subtitle", label: "Subtitle / duration (e.g. 5 Years)" },
+      { key: "price", label: "Price (INR)", kind: "number", required: true },
+      { key: "currency", label: "Currency (INR)" },
+      { key: "gst_note", label: "GST / tax note" },
+      { key: "down_payment", label: "Down payment", kind: "number" },
+      { key: "balance", label: "Balance", kind: "number" },
+      { key: "emi_quarterly", label: "Quarterly instalment", kind: "number" },
+      { key: "emi_monthly", label: "Monthly instalment", kind: "number" },
+      { key: "badge", label: "Badge (e.g. Most Popular)" },
+      { key: "featured", label: "Featured", kind: "boolean" },
+      orderField,
+    ],
+  },
+  plan_features: {
+    id: "plan_features",
+    title: "Plan features",
+    nameKey: "label",
+    fields: [
+      { key: "plan_id", label: "Plan DB ID", kind: "number", required: true },
+      { key: "label", label: "Feature label", required: true },
+      { key: "value", label: "Value / detail" },
+      { key: "included", label: "Included", kind: "boolean" },
+      orderField,
+    ],
+  },
+  benefits: {
+    id: "benefits",
+    title: "Membership benefits",
+    nameKey: "title",
+    fields: [
+      { key: "title", label: "Title", required: true },
+      { key: "description", label: "Description", kind: "textarea" },
+      { key: "icon", label: "Icon name" },
+      orderField,
+    ],
+  },
+  steps: {
+    id: "steps",
+    title: "How membership works",
+    nameKey: "title",
+    fields: [
+      { key: "step_no", label: "Step number", kind: "number", required: true },
+      { key: "title", label: "Title", required: true },
+      { key: "description", label: "Description", kind: "textarea" },
+      { key: "icon", label: "Icon name" },
+      orderField,
+    ],
+  },
+  faqs: {
+    id: "faqs",
+    title: "FAQs",
+    nameKey: "question",
+    fields: [
+      { key: "question", label: "Question", required: true },
+      { key: "answer", label: "Answer", kind: "textarea", required: true },
+      orderField,
+    ],
+  },
+  stats: {
+    id: "stats",
+    title: "Site stats",
+    nameKey: "label",
+    fields: [
+      { key: "label", label: "Label", required: true },
+      { key: "value", label: "Value", kind: "number", required: true },
+      { key: "prefix", label: "Prefix" },
+      { key: "suffix", label: "Suffix" },
+      orderField,
+    ],
+  },
+  testimonials: {
+    id: "testimonials",
+    title: "Verified testimonials",
+    nameKey: "name",
+    fields: [
+      { key: "name", label: "Guest name", required: true },
+      { key: "location", label: "City / location" },
+      { key: "quote", label: "Verified quote", kind: "textarea", required: true },
+      { key: "rating", label: "Rating (1-5)", kind: "number" },
+      { key: "image_url", label: "Image URL (https or /api/public/media/...)" },
+      orderField,
+    ],
+  },
+  themes: {
+    id: "themes",
+    title: "Stay themes",
+    nameKey: "name",
+    fields: [
+      slugField,
+      { key: "name", label: "Theme name", required: true },
+      { key: "description", label: "Description", kind: "textarea" },
+      { key: "image_url", label: "Image URL (https or /api/public/media/...)" },
       orderField,
     ],
   },
@@ -180,6 +282,7 @@ export function LiveContentManager({ collectionId }: { collectionId: string }) {
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [credentials, setCredentials] = useState({ email: "", password: "" });
   const [rows, setRows] = useState<Row[]>([]);
+  const [planNames, setPlanNames] = useState<Record<number, string>>({});
   const [draft, setDraft] = useState<Draft | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [message, setMessage] = useState("");
@@ -189,6 +292,15 @@ export function LiveContentManager({ collectionId }: { collectionId: string }) {
     try {
       const { data } = await apiRequest<{ rows: Row[] }>(`admin/hospitality/${collection.id}`);
       setRows(data.rows);
+      if (collection.id === "plan_features") {
+        void apiRequest<{ rows: Row[] }>("admin/hospitality/plans")
+          .then((p) => {
+            const map: Record<number, string> = {};
+            for (const row of p.data.rows) map[row.id] = String(row["name"] ?? `Plan #${row.id}`);
+            setPlanNames(map);
+          })
+          .catch(() => undefined);
+      }
       setSignedIn(true);
       setMessage("");
     } catch (error) {
@@ -198,8 +310,10 @@ export function LiveContentManager({ collectionId }: { collectionId: string }) {
   }, [collection.id]);
 
   useEffect(() => {
+    setRows([]);
     setDraft(null);
     setEditingId(null);
+    setMessage("");
     void load();
     window.addEventListener(AUTH_EVENT, load);
     return () => window.removeEventListener(AUTH_EVENT, load);
@@ -271,8 +385,8 @@ export function LiveContentManager({ collectionId }: { collectionId: string }) {
         ) : null}
       </div>
       <p className="preview-note">
-        These changes are saved to the MySQL database through the Gulsaga API. They require the
-        backend to be running and a Super Admin sign-in.
+        These changes are saved to the MySQL database through the Gulsaga API for authorised admins
+        (content permission or Super Admin).
       </p>
       {message ? <p role="status">{message}</p> : null}
 
@@ -355,7 +469,15 @@ export function LiveContentManager({ collectionId }: { collectionId: string }) {
           {rows.length === 0 ? <li>No records yet. Use “Add new”.</li> : null}
           {rows.map((row) => (
             <li key={row.id}>
-              <strong>{String(row[collection.nameKey])}</strong>
+              <strong>
+                {collection.id === "plan_features" && row["plan_id"] != null
+                  ? `${planNames[Number(row["plan_id"])] ?? `Plan #${String(row["plan_id"])}`} · ${String(row[collection.nameKey])}`
+                  : collection.id === "plans" && row["price"] != null
+                    ? Number(row["price"]) <= 0
+                      ? `${String(row[collection.nameKey])} · Quote on request`
+                      : `${String(row[collection.nameKey])} · ₹${Number(row["price"]).toLocaleString("en-IN")}`
+                    : String(row[collection.nameKey])}
+              </strong>
               <span>
                 <Button
                   size="sm"

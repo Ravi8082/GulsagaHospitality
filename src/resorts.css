@@ -672,8 +672,12 @@
 }
 
 .resort-detail-breadcrumb a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   color: #fff;
   text-decoration: none;
+  white-space: nowrap;
 }
 
 .resort-detail-breadcrumb svg {
@@ -1541,6 +1545,26 @@
   margin: 4px 0 0;
   color: #637078;
   font-size:12px;
+}
+
+.resort-detail-footer a[data-slot="button"],
+.resort-detail-footer .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #0b2339;
+  color: #fcf8f1;
+  font-weight: 600;
+}
+.resort-detail-footer a[data-slot="button"]:hover,
+.resort-detail-footer .button:hover {
+  background: #173a58;
+  color: #ffffff;
+}
+.resort-detail-footer a[data-slot="button"]:focus-visible,
+.resort-detail-footer .button:focus-visible {
+  outline: 2px solid #c49b5b;
+  outline-offset: 3px;
 }
 
 .resort-detail-not-found {

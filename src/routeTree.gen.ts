@@ -14,8 +14,10 @@ import { Route as AboutRouteImport } from './routes/about'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as CancellationRouteImport } from './routes/cancellation'
 import { Route as ChangePasswordRouteImport } from './routes/change-password'
+import { Route as CompareRouteImport } from './routes/compare'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as DashboardRouteImport } from './routes/dashboard'
+import { Route as DashboardPreviewRouteImport } from './routes/dashboard-preview'
 import { Route as DestinationsRouteImport } from './routes/destinations'
 import { Route as ExperiencesRouteImport } from './routes/experiences'
 import { Route as FaqsRouteImport } from './routes/faqs'
@@ -31,6 +33,8 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ResortsRouteImport } from './routes/resorts'
 import { Route as SupportRouteImport } from './routes/support'
 import { Route as TermsRouteImport } from './routes/terms'
+import { Route as TravelAgentRouteImport } from './routes/travel-agent'
+import { Route as TravelQuotesRouteImport } from './routes/travel-quotes'
 import { Route as ApiNewsletterOtpRouteImport } from './routes/api.newsletter-otp'
 import { Route as DestinationsIndexRouteImport } from './routes/destinations.index'
 import { Route as DestinationsDestinationIdRouteImport } from './routes/destinations.$destinationId'
@@ -66,6 +70,11 @@ const ChangePasswordRoute = ChangePasswordRouteImport.update({
   path: '/change-password',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CompareRoute = CompareRouteImport.update({
+  id: '/compare',
+  path: '/compare',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ContactRoute = ContactRouteImport.update({
   id: '/contact',
   path: '/contact',
@@ -74,6 +83,11 @@ const ContactRoute = ContactRouteImport.update({
 const DashboardRoute = DashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DashboardPreviewRoute = DashboardPreviewRouteImport.update({
+  id: '/dashboard-preview',
+  path: '/dashboard-preview',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DestinationsRoute = DestinationsRouteImport.update({
@@ -151,6 +165,16 @@ const TermsRoute = TermsRouteImport.update({
   path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TravelAgentRoute = TravelAgentRouteImport.update({
+  id: '/travel-agent',
+  path: '/travel-agent',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TravelQuotesRoute = TravelQuotesRouteImport.update({
+  id: '/travel-quotes',
+  path: '/travel-quotes',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiNewsletterOtpRoute = ApiNewsletterOtpRouteImport.update({
   id: '/api/newsletter-otp',
   path: '/api/newsletter-otp',
@@ -204,8 +228,10 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRoute
   '/cancellation': typeof CancellationRoute
   '/change-password': typeof ChangePasswordRoute
+  '/compare': typeof CompareRoute
   '/contact': typeof ContactRoute
   '/dashboard': typeof DashboardRoute
+  '/dashboard-preview': typeof DashboardPreviewRoute
   '/destinations': typeof DestinationsRouteWithChildren
   '/experiences': typeof ExperiencesRouteWithChildren
   '/faqs': typeof FaqsRoute
@@ -221,6 +247,8 @@ export interface FileRoutesByFullPath {
   '/resorts': typeof ResortsRouteWithChildren
   '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
+  '/travel-agent': typeof TravelAgentRoute
+  '/travel-quotes': typeof TravelQuotesRoute
   '/api/newsletter-otp': typeof ApiNewsletterOtpRoute
   '/destinations/$destinationId': typeof DestinationsDestinationIdRoute
   '/experiences/dashboard': typeof ExperiencesDashboardRoute
@@ -237,8 +265,10 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminRoute
   '/cancellation': typeof CancellationRoute
   '/change-password': typeof ChangePasswordRoute
+  '/compare': typeof CompareRoute
   '/contact': typeof ContactRoute
   '/dashboard': typeof DashboardRoute
+  '/dashboard-preview': typeof DashboardPreviewRoute
   '/faqs': typeof FaqsRoute
   '/hotels': typeof HotelsRoute
   '/login': typeof LoginRoute
@@ -251,6 +281,8 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
+  '/travel-agent': typeof TravelAgentRoute
+  '/travel-quotes': typeof TravelQuotesRoute
   '/api/newsletter-otp': typeof ApiNewsletterOtpRoute
   '/destinations/$destinationId': typeof DestinationsDestinationIdRoute
   '/experiences/dashboard': typeof ExperiencesDashboardRoute
@@ -268,8 +300,10 @@ export interface FileRoutesById {
   '/admin': typeof AdminRoute
   '/cancellation': typeof CancellationRoute
   '/change-password': typeof ChangePasswordRoute
+  '/compare': typeof CompareRoute
   '/contact': typeof ContactRoute
   '/dashboard': typeof DashboardRoute
+  '/dashboard-preview': typeof DashboardPreviewRoute
   '/destinations': typeof DestinationsRouteWithChildren
   '/experiences': typeof ExperiencesRouteWithChildren
   '/faqs': typeof FaqsRoute
@@ -285,6 +319,8 @@ export interface FileRoutesById {
   '/resorts': typeof ResortsRouteWithChildren
   '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
+  '/travel-agent': typeof TravelAgentRoute
+  '/travel-quotes': typeof TravelQuotesRoute
   '/api/newsletter-otp': typeof ApiNewsletterOtpRoute
   '/destinations/$destinationId': typeof DestinationsDestinationIdRoute
   '/experiences/dashboard': typeof ExperiencesDashboardRoute
@@ -303,8 +339,10 @@ export interface FileRouteTypes {
     | '/admin'
     | '/cancellation'
     | '/change-password'
+    | '/compare'
     | '/contact'
     | '/dashboard'
+    | '/dashboard-preview'
     | '/destinations'
     | '/experiences'
     | '/faqs'
@@ -320,6 +358,8 @@ export interface FileRouteTypes {
     | '/resorts'
     | '/support'
     | '/terms'
+    | '/travel-agent'
+    | '/travel-quotes'
     | '/api/newsletter-otp'
     | '/destinations/$destinationId'
     | '/experiences/dashboard'
@@ -336,8 +376,10 @@ export interface FileRouteTypes {
     | '/admin'
     | '/cancellation'
     | '/change-password'
+    | '/compare'
     | '/contact'
     | '/dashboard'
+    | '/dashboard-preview'
     | '/faqs'
     | '/hotels'
     | '/login'
@@ -350,6 +392,8 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/support'
     | '/terms'
+    | '/travel-agent'
+    | '/travel-quotes'
     | '/api/newsletter-otp'
     | '/destinations/$destinationId'
     | '/experiences/dashboard'
@@ -366,8 +410,10 @@ export interface FileRouteTypes {
     | '/admin'
     | '/cancellation'
     | '/change-password'
+    | '/compare'
     | '/contact'
     | '/dashboard'
+    | '/dashboard-preview'
     | '/destinations'
     | '/experiences'
     | '/faqs'
@@ -383,6 +429,8 @@ export interface FileRouteTypes {
     | '/resorts'
     | '/support'
     | '/terms'
+    | '/travel-agent'
+    | '/travel-quotes'
     | '/api/newsletter-otp'
     | '/destinations/$destinationId'
     | '/experiences/dashboard'
@@ -400,8 +448,10 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRoute
   CancellationRoute: typeof CancellationRoute
   ChangePasswordRoute: typeof ChangePasswordRoute
+  CompareRoute: typeof CompareRoute
   ContactRoute: typeof ContactRoute
   DashboardRoute: typeof DashboardRoute
+  DashboardPreviewRoute: typeof DashboardPreviewRoute
   DestinationsRoute: typeof DestinationsRouteWithChildren
   ExperiencesRoute: typeof ExperiencesRouteWithChildren
   FaqsRoute: typeof FaqsRoute
@@ -417,6 +467,8 @@ export interface RootRouteChildren {
   ResortsRoute: typeof ResortsRouteWithChildren
   SupportRoute: typeof SupportRoute
   TermsRoute: typeof TermsRoute
+  TravelAgentRoute: typeof TravelAgentRoute
+  TravelQuotesRoute: typeof TravelQuotesRoute
   ApiNewsletterOtpRoute: typeof ApiNewsletterOtpRoute
   MembershipJoinRoute: typeof MembershipJoinRoute
 }
@@ -458,6 +510,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ChangePasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/compare': {
+      id: '/compare'
+      path: '/compare'
+      fullPath: '/compare'
+      preLoaderRoute: typeof CompareRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/contact': {
       id: '/contact'
       path: '/contact'
@@ -470,6 +529,13 @@ declare module '@tanstack/react-router' {
       path: '/dashboard'
       fullPath: '/dashboard'
       preLoaderRoute: typeof DashboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dashboard-preview': {
+      id: '/dashboard-preview'
+      path: '/dashboard-preview'
+      fullPath: '/dashboard-preview'
+      preLoaderRoute: typeof DashboardPreviewRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/destinations': {
@@ -575,6 +641,20 @@ declare module '@tanstack/react-router' {
       path: '/terms'
       fullPath: '/terms'
       preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/travel-agent': {
+      id: '/travel-agent'
+      path: '/travel-agent'
+      fullPath: '/travel-agent'
+      preLoaderRoute: typeof TravelAgentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/travel-quotes': {
+      id: '/travel-quotes'
+      path: '/travel-quotes'
+      fullPath: '/travel-quotes'
+      preLoaderRoute: typeof TravelQuotesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/newsletter-otp': {
@@ -692,8 +772,10 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRoute,
   CancellationRoute: CancellationRoute,
   ChangePasswordRoute: ChangePasswordRoute,
+  CompareRoute: CompareRoute,
   ContactRoute: ContactRoute,
   DashboardRoute: DashboardRoute,
+  DashboardPreviewRoute: DashboardPreviewRoute,
   DestinationsRoute: DestinationsRouteWithChildren,
   ExperiencesRoute: ExperiencesRouteWithChildren,
   FaqsRoute: FaqsRoute,
@@ -709,6 +791,8 @@ const rootRouteChildren: RootRouteChildren = {
   ResortsRoute: ResortsRouteWithChildren,
   SupportRoute: SupportRoute,
   TermsRoute: TermsRoute,
+  TravelAgentRoute: TravelAgentRoute,
+  TravelQuotesRoute: TravelQuotesRoute,
   ApiNewsletterOtpRoute: ApiNewsletterOtpRoute,
   MembershipJoinRoute: MembershipJoinRoute,
 }
